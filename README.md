@@ -1,6 +1,6 @@
 # Queue- and Delay-Aware Adaptive Sleep Scheduling in Wireless Sensor Networks
 
-CE605 course project | Python (TDMA) and TinyOS/nesC (TOSSIM)
+ Python (TDMA) and TinyOS/nesC (TOSSIM)
 
 ## Project overview
 
