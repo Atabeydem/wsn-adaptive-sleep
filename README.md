@@ -178,4 +178,3 @@ tossim/
 - Sherzod Esanov
 - Bartu Nurgün
 
-CE605 — Wireless Sensor Networks course project.
