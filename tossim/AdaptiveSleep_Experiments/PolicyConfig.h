@@ -1,0 +1,5 @@
+#ifndef POLICY_CONFIG_H
+#define POLICY_CONFIG_H
+#define SCHED_POLICY 3
+#define TRAFFIC_SCENARIO 2
+#endif

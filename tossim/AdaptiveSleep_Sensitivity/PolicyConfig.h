@@ -1,0 +1,6 @@
+#ifndef POLICY_CONFIG_H
+#define POLICY_CONFIG_H
+#define SCHED_POLICY 1
+#define TRAFFIC_SCENARIO 2
+#define FIXED_SLEEP_TICKS 1024
+#endif
