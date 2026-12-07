@@ -1,0 +1,12 @@
+# Build outputs and generated SWIG bindings
+**/build/
+**/simbuild/
+**/TOSSIM.py
+**/app.xml
+**/_TOSSIM*
+**/TOSSIM*.so
+**/*.pyc
+**/__pycache__/
+# Raw simulation output (published CSVs live in published_results/)
+**/results_*/
+**/*.log
