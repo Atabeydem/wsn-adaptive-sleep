@@ -24,7 +24,7 @@ INK, INK2, GRID, GRAY = "#191919", "#666666", "#e6e6e6", "#8c8c8c"
 STYLE = {   # policy: (label, color, marker)
     "queue_only":      ("Queue-only (k_max=16)", "#f47230", "s"),
     "queue_only_fair": ("Queue-only (k_max=8, fair)", "#00b894", "D"),
-    "joint":           ("Joint (proposed)", "#257de0", "o"),
+    "joint":           ("QDA (Joint)", "#257de0", "o"),
 }
 SCEN_TITLE = {"low": "Low traffic", "bursty": "Bursty traffic", "high": "High traffic"}
 

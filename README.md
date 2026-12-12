@@ -6,7 +6,7 @@
 
 Wireless sensor nodes must balance radio energy consumption against packet delivery and latency. This project investigates adaptive sleep scheduling that considers both queue occupancy and the waiting time of the oldest queued packet. We evaluate the research idea using two complementary models: an abstract slot-based Python simulator and an event-driven TinyOS/TOSSIM implementation with a shared radio channel.
 
-**990 Python experiment records · 1,020 distinct TOSSIM runs · 20 sensor nodes · 3 traffic scenarios**
+**990 Python experiment records · 1,620 distinct TOSSIM runs (1,020 V1 + 600 V2) · 20 sensor nodes · 3 traffic scenarios**
 
 The two models implement different scheduling rules and operate under different assumptions. Their numerical results are reported separately, not pooled or treated as a matched cross-simulator benchmark.
 
@@ -29,7 +29,7 @@ Both models use a single-hop network of 20 sensors and an always-available sink.
 | Low / high arrival rate (per sensor) | 0.2 / 4 packets/s | 0.5 / 2 packets/s |
 | Bursty arrivals | Stochastic ON/OFF | Periodic ON/OFF-like pattern |
 | Access | TDMA, 200 ms frames | TinyOS shared radio/MAC |
-| Service opportunity | Up to 3 packets per slot | One send attempt per cycle |
+| Service opportunity | Up to 3 packets per slot | V1: one packet; V2: up to 3 local completions |
 | Main policies | 9 | 8 (including fixed-sleep sweep) |
 | Energy metric | Mean per-node radio power | Aggregate sensor-radio energy |
 
@@ -39,7 +39,7 @@ See [detailed model comparison](tossim/MODEL_COMPARISON.md) for differences in m
 
 **Python:** The `joint` policy extends `queue_only`, which increases or decreases a node's wake interval in TDMA frames. Joint additionally caps the next wake opportunity based on the oldest queued arrival and `alpha * deadline` (default alpha = 0.75). Arrivals can advance the scheduled wake opportunity.
 
-**TOSSIM:** The queue-based rule chooses 2 s for 0–1 queued packets, 0.5 s for 2, and 0.125 s for at least 3. If the queue is nonempty, the proposed policy also constrains the selected interval by the remaining deadline budget:
+**TOSSIM V1:** The queue-based rule chooses 2 s for 0–1 queued packets, 0.5 s for 2, and 0.125 s for at least 3. If the queue is nonempty, the proposed policy also constrains the selected interval by the remaining deadline budget:
 
 ```text
 budget = deadline - oldest_packet_age - active_time - guard_time
@@ -56,7 +56,7 @@ The primary sweep contains 540 records (9 policies × 3 scenarios × 20 seeds). 
 
 Mean results across 20 seeds for the default 2 s deadline:
 
-| Traffic | Queue-only miss (%) | Fair queue-only miss (%) | Joint miss (%) | Queue-only power (mW) | Joint power (mW) |
+| Traffic | Queue-only miss (%) | Fair queue-only miss (%) | QDA (Joint) miss (%) | Queue-only power (mW) | QDA (Joint) power (mW) |
 |---|---:|---:|---:|---:|---:|
 | Low | 37.9026 | 0.0022 | 0.0000 | 0.12119 | 0.12455 |
 | High | 0.0022 | 0.0019 | 0.0000 | 0.83182 | 0.83177 |
@@ -68,7 +68,33 @@ The Python miss metric is `(late delivered + overflow drops) / generated`; pendi
 
 [Delay CDF (PNG)](figures/delay_cdf.png) · [Primary results CSV](results.csv) · [Sensitivity CSV](sensitivity.csv)
 
-### TOSSIM: implementation-level evaluation
+### TOSSIM V2: arrival rescheduling and batch service
+
+V2 keeps the original V1 code and results intact. It advances an armed sleep timer after a successful enqueue when the oldest packet's remaining deadline budget requires an earlier wake-up. The existing radio-stop sleep rule is preserved. Each of the eight V2 main policies uses the same cap of three successful local send completions per service round, with a one-tick interval between transmissions. Only QDA uses deadline-aware arrival rescheduling. These are local completions, not ACK-confirmed deliveries.
+
+600 new 60-second runs comprise 480 main/fixed-sleep runs and 120 ablation runs (20 seeds, three traffic scenarios, D=1 s, Q=4). The separate 24-run smoke test is excluded from this count. V1 deadline and buffer sweeps were not repeated for V2.
+
+| Traffic | V1 DMR (%) | V2 DMR (%) | V1 PDR (%) | V2 PDR (%) | V1 energy (J) | V2 energy (J) |
+|---|---:|---:|---:|---:|---:|---:|
+| Low | 72.466 | 0.052 | 99.72 | 99.95 | 4.840 | 4.839 |
+| High | 3.419 | 0.047 | 98.29 | 99.11 | 18.857 | 10.144 |
+| Bursty | 62.119 | 37.087 | 59.09 | 62.20 | 22.052 | 12.170 |
+
+![QDA ablation – deadline miss rate](tossim/v2_analysis/figures/ablation_deadline_miss_rate_pct.png)
+
+![QDA ablation – estimated radio energy](tossim/v2_analysis/figures/ablation_energy_j.png)
+
+Low traffic: arrival-only and V2 have identical outcomes; no batch continuations occur. High traffic: batch-only increases DMR to 78.73%, while V2 reaches 0.047% at 10.144 J. The mechanisms interact; batch service alone is not sufficient. QDA V2 consumes 85.84% less estimated energy than V2 Always-on in high traffic, but more energy than V2 Queue-aware (5.160 J). In bursty traffic Fixed 250 ms achieves DMR 3.40% and PDR 96.59% at 25.574 J, whereas QDA V2 has DMR 37.09%, PDR 62.20% and energy 12.170 J. Thus the energy–reliability trade-off remains.
+
+![Eight V2 scheduling policies](tossim/v2_analysis/figures/v2_deadline_miss_rate_pct.png)
+
+![V2 high traffic energy–deadline trade-off](tossim/v2_analysis/figures/v2_tradeoff_high.png)
+
+[Bursty energy–deadline trade-off](tossim/v2_analysis/figures/v2_tradeoff_bursty.png) · [V2 core data](tossim/v2_analysis/data/experiments_v2_core.csv) · [V2 extra data](tossim/v2_analysis/data/experiments_v2_extra.csv) · [Group statistics](tossim/v2_analysis/data/v2_statistics.csv) · [Paired comparisons](tossim/v2_analysis/data/v2_paired_comparisons.csv) · [Ablation contrasts](tossim/v2_analysis/data/v2_ablation_contrasts.csv) · [V2 reproduction guide](tossim/AdaptiveSleep_V2/README_TR.md).
+
+The V2 experiment scripts check traffic packet identities and timing against V1 Always-on reference logs. The maximum recorded difference is 976,571 ns, within the 976,583 ns tolerance fixed before V2. Confidence intervals reflect simulator randomness under deterministic traffic and a fixed topology; they are not population-wide uncertainty estimates. The application does not request/verify sink ACKs and does not retransmit packets missing at the sink after local success. A failed local send retains the queued packet. Energy remains modeled. No hard deadline guarantee is claimed.
+
+### TOSSIM V1: historical implementation-level evaluation
 
 The TOSSIM evaluation includes 240 primary simulations, 240 additional fixed-sleep simulations and 540 additional parameter simulations. The parameter dataset has 840 rows, including 300 reanalyses of existing runs. Pilot runs and reanalyses are not counted as new simulations. Main experiments use seeds 42–61 and deterministic arrivals; seeds vary simulator randomness.
 
@@ -91,9 +117,9 @@ Under these conditions, the proposed scheduler reduces mean latency by approxima
 
 The deadline miss metric counts packets not received by their deadline among packets whose deadline has elapsed before the simulation horizon, including lost packets. This differs from the Python metric. Energy is a modeled sensor-radio estimate, not a physical measurement. Error bars on applicable TOSSIM plots denote seed-level 95% Student-t confidence intervals; intervals are not adjusted for multiple comparisons.
 
-### Sensitivity analysis
+### V1 sensitivity analysis
 
-In TOSSIM, fixed sleep intervals of 125, 250, 500, 1,000 and 2,000 ms are evaluated alongside adaptive policies. Deadline sweeps use 0.5, 1, 2 and 3 s at Q = 4; queue sweeps use 2, 4, 8 and 16 packets at D = 1 s. Queue thresholds are held constant.
+In TOSSIM V1, fixed sleep intervals of 125, 250, 500, 1,000 and 2,000 ms are evaluated alongside adaptive policies. Deadline sweeps use 0.5, 1, 2 and 3 s at Q = 4; queue sweeps use 2, 4, 8 and 16 packets at D = 1 s. Queue thresholds are held constant.
 
 Under bursty traffic, increasing the proposed policy's queue capacity from 4 to 16 raises mean PDR from 59.09% to 94.17% and eliminates observed overflow, but raises eligible-packet deadline misses from 62.12% to 86.00%. Higher delivery reliability alone therefore does not imply better real-time performance.
 
@@ -153,7 +179,9 @@ plots.py                      Python plots
 results.csv                   Published Python primary results
 sensitivity.csv               Published Python sensitivity results
 tossim/
-  AdaptiveSleep_Experiments/  Primary nesC application and batch scripts
+  AdaptiveSleep_V2/           Revised nesC implementation and batch scripts
+  v2_analysis/               V2 CSVs, analysis and figures
+  AdaptiveSleep_Experiments/  Historical V1 nesC application and batch scripts
   AdaptiveSleep_Sensitivity/  Fixed-sleep sweep
   AdaptiveSleep_Parameters/   Deadline/queue sweeps and deadline analysis
   published_results/         TOSSIM result CSVs and statistics
@@ -167,14 +195,13 @@ tossim/
 
 - The models are not identical ports. Traffic, MAC assumptions, energy definitions, service capacity and deadline metrics differ.
 - TOSSIM uses a fixed topology and deterministic arrivals. Radio energy is estimated; no physical mote measurements are claimed.
-- A deadline-aware policy cannot guarantee every packet's deadline. For example, the TOSSIM proposed policy has a 72.47% miss rate in the default low-traffic scenario and 62.12% under bursty traffic. Shorter fixed intervals can achieve better deadline performance at higher energy cost.
+- A deadline-aware policy cannot guarantee every packet's deadline. For example, the TOSSIM V1 proposed policy had a 72.47% miss rate in the default low-traffic scenario and 62.12% under bursty traffic. Shorter fixed intervals can achieve better deadline performance at higher energy cost.
 - Python's original miss metric omits pending packets from the numerator; its original summary script uses a normal-approximation confidence interval rather than Student-t.
 - Raw logs are needed to independently recompute TOSSIM metrics. The original batch used a documented post-hoc 20 ns traffic-validation margin; see the TOSSIM guide.
-- Future work could investigate arrival-triggered wake rescheduling, randomized traffic in TOSSIM, matched model configurations and real hardware measurements.
+- V2 implements arrival-triggered wake rescheduling and batch service; further work could investigate queue-triggered wake baselines, randomized traffic, ACK-based reliability, different deadlines, buffer capacities and batch caps, matched model configurations and real hardware measurements.
 
 ## Contributors
 
 - Recep Atabey Demir
 - Sherzod Esanov
 - Bartu Nurgün
-
