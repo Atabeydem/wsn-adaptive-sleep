@@ -51,3 +51,6 @@ The scheduler cannot change an already scheduled sleep on arrival, and the minim
 ## Provenance
 
 `SOURCE_SHA256.txt` records the hashes of the 33 supplied non-generated source/build files. No raw logs or generated binaries are included here; retain the original Docker container and a separate backup of the experiment outputs. The integration archive has been checked for matching source bytes, but has not been compiled or rerun in a fresh TinyOS container.
+
+## V2 extension
+V1 instructions above remain historical. V2 is in [AdaptiveSleep_V2](AdaptiveSleep_V2/README_TR.md); 600 final CSV records and reproducible statistics are in [v2_analysis](v2_analysis/README.md). Run V1 reference experiments first when regenerating V2 60 s runs.
