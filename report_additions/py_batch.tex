@@ -1,0 +1,19 @@
+\begin{tabular}{lrrrrrrr}
+\toprule
+ & & \multicolumn{2}{c}{Low} & \multicolumn{2}{c}{High} & \multicolumn{2}{c}{Bursty} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Policy & $B$ & mW & DMR (\%) & mW & DMR (\%) & mW & DMR (\%) \\
+\midrule
+Queue-only & 1 & 0.1306 & 48.180 & 1.0595 & 2.780 & 0.3418 & 56.664 \\
+Queue-only & 2 & 0.1223 & 39.653 & 0.9056 & 0.009 & 0.2999 & 5.591 \\
+Queue-only & 3 & 0.1212 & 37.958 & 0.8318 & 0.002 & 0.2844 & 4.174 \\
+\addlinespace
+QDA, no arrival hook & 1 & 0.1307 & 34.442 & 1.0591 & 3.245 & 0.3330 & 77.724 \\
+QDA, no arrival hook & 2 & 0.1225 & 36.752 & 0.9044 & 0.005 & 0.2959 & 39.169 \\
+QDA, no arrival hook & 3 & 0.1212 & 37.515 & 0.8309 & 0.005 & 0.2792 & 23.398 \\
+\addlinespace
+QDA (Joint) & 1 & 0.1313 & 0.000 & 1.0596 & 2.738 & 0.3431 & 50.963 \\
+QDA (Joint) & 2 & 0.1251 & 0.000 & 0.9057 & 0.000 & 0.3014 & 0.791 \\
+QDA (Joint) & 3 & 0.1246 & 0.000 & 0.8318 & 0.000 & 0.2861 & 0.000 \\
+\bottomrule
+\end{tabular}
