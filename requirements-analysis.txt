@@ -1,4 +1,0 @@
-# Extra packages for policy_experiments.py analysis and report_additions.py
-# (install together with requirements.txt)
-pandas>=2.0,<3
-scipy>=1.10,<2
