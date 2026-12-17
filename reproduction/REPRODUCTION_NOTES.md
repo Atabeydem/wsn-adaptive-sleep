@@ -89,19 +89,30 @@ different order. The Python results are reproducible.
 
 ## 2. Tests (`tests/`, pytest)
 
-Run with `python -m pytest tests -q`. Current result: **1,253 passed**.
+Run with `python -m pytest tests -q`. Current result: **1,267 passed**.
 
 | File | What it checks |
 |---|---|
 | `test_energy_hand_calc.py` | Energy and delay worked out by hand from the radio constants (idle wake-up, two-packet wake-up, always-on idle and with TX, warm-up exclusion). Expected values are written out, not computed with the simulator's formulas. |
 | `test_config.py` | Slot capacity is 3; packet airtime 1.92 ms; capacity formula for other slot lengths and packet sizes; capacity never below 1. |
-| `test_traffic.py` | Same seed gives the same arrivals; arrivals do not depend on the policy; Poisson rates within 2% of 0.2 and 4 pkt/s; bursty long-run rate; bursty traffic is burstier than Poisson. |
+| `test_traffic.py` | Same seed gives the same arrivals; every node gets its own trace; arrivals do not depend on the policy; arrival times pinned to the generator that reproduced `results.csv`; Poisson rates within 2% of 0.2 and 4 pkt/s; bursty long-run rate; bursty traffic is burstier than Poisson. |
 | `test_accounting.py` | generated = delivered + dropped + pending for every policy; ratio columns match counts; overflow with a small queue; packets beyond slot capacity wait; warm-up packets not counted; always-on equals fixed k=1 delay; frame-count quirk. |
-| `test_tossim_log_check.py` | The TOSSIM log parser on a hand-written log with known answers. |
+| `test_tossim_log_check.py` | The TOSSIM log parser on a hand-written log with known answers, plus the deadline boundaries (eligible at exactly the horizon, on time at exactly the deadline), nearest-rank P95 and exact time parsing. |
 | `test_published_tossim_csv.py` | Published TOSSIM CSVs: energy follows `60·ON + 0.06·OFF + 0.1·starts` in all 240 rows; ON + OFF covers each sensor from boot to 60 s; delivery, duty-cycle and deadline-miss columns agree with their counts in all 480 rows. |
 
 Policy-rule tests (queue thresholds, deadline cap, timer behaviour) are
 Bartu's task B1 and are not duplicated here.
+
+### How strong are the tests? (mutation check)
+
+To check that the tests would actually catch mistakes, I planted 17
+small errors one at a time in a throwaway clone (wrong currents, ACK not
+charged, overflow not counted, slot capacity +1, warm-up ignored, traffic
+seeding changed, and parser errors such as counting duplicate RX, including
+the sink's radio, off-by-one P95 and strict instead of inclusive deadline
+boundaries). The suite fails for **17 of 17**. The first round found two
+gaps (traffic seeding and the P95/deadline boundaries); the tests above
+were added to close them.
 
 ---
 
@@ -141,7 +152,7 @@ the published data in every run and every checked column:
 |---|---:|---|---:|
 | `results_smoke/experiments.csv` (my smoke run) | 24 | generated, delivered, overflow, PDR, mean/P95 latency, violation, on-time, radio ON/OFF time, wake-ups, energy | 0 |
 | `published_results/experiments.csv` | 240 | same as above | 0 |
-| `published_results/combined_480_with_deadline.csv` | 240 | eligible packets, eligible on time, eligible missed, deadline miss rate (plus the columns above) | 0 |
+| `published_results/combined_480_with_deadline.csv` | 240 | eligible packets, eligible on time, eligible missed, deadline miss rate, plus the shared packet, latency, wake-up and energy columns | 0 |
 
 So the published PDR, latency, energy and eligible-packet deadline miss
 rate can be recomputed from the raw logs by an independent implementation.
@@ -208,10 +219,13 @@ What the logs show (seed 44, bursty):
 - Node 14, packet 213 was generated at 57.735000010 s under Always-on and at
   57.735976581 s under Queue-aware: one 1/1024 s timer tick
   (976,562.5 ns) later, plus 9 ns.
-- One-tick shifts between policies are common: 62 packets in this run
-  alone, normally 976,562 or 976,563 ns, which is why the tolerance is
-  976,563 ns. Generation times also carry small offsets of about 9–19 ns
-  after the whole millisecond (e.g. `...000009`, `...000010`, `...976572`).
+- Of the 4,540 packets in that comparison, 4,353 have identical
+  generation times, 117 differ by 20 ns or less, 67 by about one tick
+  (976,561–976,563 ns, which is why the tolerance is 976,563 ns), 2 by
+  less than a tick, and 1 by 976,571 ns. Generation times carry small
+  offsets of 7–20 ns (e.g. `...000009`, `...000010`, `...976572`).
+- Across all 180 comparisons the packet sets (node, sequence) are
+  identical, and only these two comparisons exceed 976,563 ns.
 - The failing comparison is a normal one-tick shift where the two
   offsets differ by 9 ns.
 

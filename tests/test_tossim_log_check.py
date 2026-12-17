@@ -89,6 +89,33 @@ def test_radio_time_and_energy(result):
     assert result["duty_cycle_pct"] == pytest.approx(100 * 18.68 / 19.78)
 
 
+def test_eligibility_boundary_at_the_horizon():
+    """Deadline exactly at the horizon counts; 1 ns later does not.
+
+    Horizon 10 s, deadline 1 s: a packet generated at 9.000000000 s has its
+    deadline at 10 s and is eligible; one generated at 9.000000001 s is not.
+    Neither is received, so both would be misses if eligible.
+    """
+    log = ("0:0:8.999999999 DEBUG (1): ENQUEUE: node=1 seq=1 queue=1 radio=0\n"
+           "0:0:9.000000000 DEBUG (1): ENQUEUE: node=1 seq=2 queue=2 radio=0\n"
+           "0:0:9.000000001 DEBUG (1): ENQUEUE: node=1 seq=3 queue=3 radio=0\n")
+    r = tlc.analyze(log.splitlines(), duration_s=10.0, deadline_s=1.0)
+    assert r["generated"] == 3
+    assert r["eligible_packets"] == 2
+    assert r["eligible_missed"] == 2
+
+
+def test_on_time_boundary_is_inclusive():
+    """Latency exactly equal to the deadline is on time; 1 ns more is late."""
+    log = ("0:0:1.000000000 DEBUG (1): ENQUEUE: node=1 seq=1 queue=1 radio=1\n"
+           "0:0:1.000000000 DEBUG (1): ENQUEUE: node=1 seq=2 queue=2 radio=1\n"
+           "0:0:2.000000000 DEBUG (0): RX: sink=0 source=1 seq=1\n"
+           "0:0:2.000000001 DEBUG (0): RX: sink=0 source=1 seq=2\n")
+    r = tlc.analyze(log.splitlines(), duration_s=10.0, deadline_s=1.0)
+    assert r["eligible_on_time"] == 1
+    assert r["deadline_violation_pct"] == pytest.approx(50.0)
+
+
 def test_off_time_between_boot_and_first_radio_start():
     log = ("0:0:0.100000000 DEBUG (1): Node 1 booted.\n"
            "0:0:0.100000020 DEBUG (1): RADIO_ON: node=1 queue=0\n")
@@ -101,6 +128,21 @@ def test_empty_log_gives_no_division_errors():
     r = tlc.analyze([], duration_s=60.0)
     assert r["generated"] == 0 and r["delivery_rate_pct"] is None
     assert r["deadline_miss_rate_pct"] is None and r["total_energy_mj"] == 0
+
+
+@pytest.mark.parametrize("values, expected", [
+    ([0.7], 0.7),
+    ([float(i) for i in range(1, 21)], 19.0),     # ceil(0.95 * 20) = 19th
+    ([float(i) for i in range(1, 101)], 95.0),    # 95th of 100
+    ([float(i) for i in range(1, 22)], 20.0),     # ceil(19.95) = 20th of 21
+    ([3.0, 1.0, 2.0], 3.0),                       # unsorted input
+])
+def test_p95_nearest_rank(values, expected):
+    assert tlc.nearest_rank_p95(values) == expected
+
+
+def test_p95_of_nothing_is_none():
+    assert tlc.nearest_rank_p95([]) is None
 
 
 @pytest.mark.parametrize("text, ns", [

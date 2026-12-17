@@ -23,6 +23,34 @@ def test_different_seeds_give_different_arrivals(scenario):
 
 
 @pytest.mark.parametrize("scenario", list(SCENARIOS))
+def test_nodes_get_independent_arrivals(scenario):
+    """Each node has its own random stream: no two nodes share a trace."""
+    nodes = generate(scenario, 20, 300.0, seed=5)
+    traces = {tuple(n) for n in nodes}
+    assert len(traces) == 20
+
+
+# Seed 0, 1800 s: packet counts of nodes 0 and 1, first three arrivals of
+# node 0 and first arrival of node 1. Recorded from the generator that
+# reproduced the published results.csv exactly, so any change to how
+# traffic is seeded or drawn shows up here.
+PINNED = {
+    "low": (368, 357, [0.5412421924612332, 4.929300306266571, 11.5359887957583], 4.195884644938608),
+    "high": (7321, 7299, [0.001640176048978148, 0.05964206212545342, 0.1827575257483227], 0.01059369932816523),
+    "bursty": (2042, 1672, [0.12956649625341216, 0.2159563178170633, 0.2160905406067538], 2.908743038357475),
+}
+
+
+@pytest.mark.parametrize("scenario", list(PINNED))
+def test_traffic_matches_pinned_reference(scenario):
+    n0, n1, first0, first1 = PINNED[scenario]
+    a = generate(scenario, 2, 1800.0, seed=0)
+    assert (len(a[0]), len(a[1])) == (n0, n1)
+    assert list(a[0][:3]) == pytest.approx(first0, rel=1e-12)
+    assert a[1][0] == pytest.approx(first1, rel=1e-12)
+
+
+@pytest.mark.parametrize("scenario", list(SCENARIOS))
 def test_arrivals_sorted_and_inside_horizon(scenario):
     for node in generate(scenario, 20, 300.0, seed=3):
         assert np.all(np.diff(node) >= 0)

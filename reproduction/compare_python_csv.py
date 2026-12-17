@@ -3,9 +3,9 @@
     python reproduction/compare_python_csv.py results.csv reproduction/python/reproduced_results.csv
 
 Rows are matched by (scenario, deadline, policy, seed); deadline only
-when the CSV has that column (sensitivity.csv). Integer columns must match
-exactly; float columns may differ by floating-point rounding only
-(relative tolerance, default 1e-9). Line endings are ignored.
+when the CSV has that column (sensitivity.csv). Every value must be identical
+or differ by floating-point rounding only (relative tolerance, default
+1e-9, which is far below a change of one in any count column). Line endings are ignored.
 Exit code 0 when everything matches.
 """
 import argparse
