@@ -43,8 +43,8 @@ python reproduction/compare_python_csv.py results.csv reproduction/python/reprod
 python reproduction/compare_python_csv.py sensitivity.csv reproduction/python/reproduced_sensitivity.csv
 ```
 
-Each sweep takes about 7 s on 12 cores. The reproduced CSVs are not
-committed (they can be regenerated in seconds); their SHA-256 hashes are:
+Each sweep takes about 7 s on 12 cores. The reproduced CSVs are committed
+in `reproduction/python/` as evidence; their SHA-256 hashes are:
 
 ```text
 33d0791fa152248eca02a0eee42f23cf68db05edb7cd88b45d10f691ea03069b  smoke_results.csv

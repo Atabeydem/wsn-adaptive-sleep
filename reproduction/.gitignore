@@ -1,5 +1,3 @@
-# Regenerated outputs: hashes are recorded in REPRODUCTION_NOTES.md
-python/*.csv
 # Raw TOSSIM logs and batch outputs are shared outside GitHub
 tossim/
 *.log
