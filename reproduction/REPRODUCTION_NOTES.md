@@ -11,8 +11,9 @@ No reference code or published CSV was changed.
 | S1: tests for simulator, traffic and energy | Done, `tests/` |
 | S2: independent TOSSIM log parser + test | Done, `reproduction/tossim_log_check.py` |
 | S2: consistency checks of published TOSSIM CSVs | Done, `tests/test_published_tossim_csv.py` |
-| S2: clean Docker V1 run (24 smoke + 240 core) | **Not started** (Docker not running yet) |
-| S2: compare parser with V1 raw logs | **Waiting for S2 run** |
+| S2: clean Docker V1 run (24 smoke + 240 core) | Done, **identical** to published CSVs |
+| S2: compare parser with V1 raw logs | Done, 240/240 runs match, 0 mismatches |
+| S2: share raw logs with Atabey and Bartu | **To do** (outside GitHub) |
 
 ---
 
@@ -44,7 +45,9 @@ python reproduction/compare_python_csv.py sensitivity.csv reproduction/python/re
 ```
 
 Each sweep takes about 7 s on 12 cores. The reproduced CSVs are committed
-in `reproduction/python/` as evidence; their SHA-256 hashes are:
+in `reproduction/python/` as evidence. SHA-256 hashes of the files as the
+scripts write them (with `\r\n` line endings; git stores them with `\n`,
+so a checked-out copy hashes differently):
 
 ```text
 33d0791fa152248eca02a0eee42f23cf68db05edb7cd88b45d10f691ea03069b  smoke_results.csv
@@ -129,22 +132,102 @@ Python 3, so I ran them and my parser on the same synthetic logs:
 | Hand-written test log (2 sensors, 10 s) | generated, delivered, overflow, PDR, mean/P95 latency, violation, on-time | identical |
 | Generated log (20 sensors, 60 s, 596 radio starts, events past the horizon) | ON time, OFF time, energy, duty cycle, wake-ups | identical (largest difference 1e-13 s) |
 
-The eligible-packet deadline miss rate has not been cross-checked yet: the
-original version (`analyze_all_deadlines.py`) needs the full V1 output
-folders. One boundary choice is mine: a packet is eligible when
-`generation + deadline <= horizon`. With nanosecond timestamps a tie is
-unlikely, but the real-log comparison will show it.
+### Check on the real V1 logs
+
+On the 240 raw logs from my clean run (section 4), the parser agrees with
+the published data in every run and every checked column:
+
+| Reference | Runs | Columns | Mismatches |
+|---|---:|---|---:|
+| `results_smoke/experiments.csv` (my smoke run) | 24 | generated, delivered, overflow, PDR, mean/P95 latency, violation, on-time, radio ON/OFF time, wake-ups, energy | 0 |
+| `published_results/experiments.csv` | 240 | same as above | 0 |
+| `published_results/combined_480_with_deadline.csv` | 240 | eligible packets, eligible on time, eligible missed, deadline miss rate (plus the columns above) | 0 |
+
+So the published PDR, latency, energy and eligible-packet deadline miss
+rate can be recomputed from the raw logs by an independent implementation.
+My boundary choice (a packet is eligible when `generation + deadline <=
+horizon`) gives the same counts as the original.
 
 ---
 
-## 4. Still to do (S2)
+## 4. TOSSIM V1 re-run in a clean container (S2)
 
-- [ ] Start Docker Desktop and create the clean container
-      (`--platform linux/amd64` on Apple Silicon)
-- [ ] Record the image digest. `tossim/README.md` lists the historical one:
-      `sha256:47d522e3f57d12942badefd1a5f33d0aa149e5fe766a43bb79d9c0eb651a851b`
-- [ ] V1 smoke (24 runs) and core (240 runs), recording versions and timings
-- [ ] Note whether the 8 ns timestamp mismatch happens again
-- [ ] Copy raw logs out of the container; share with Atabey and Bartu (not on GitHub)
-- [ ] Run `tossim_log_check.py --batch` against the new logs and the published CSV
-- [ ] Add the TOSSIM results and manifest to this file
+Full details and checksums: [`REPRODUCTION_MANIFEST.md`](REPRODUCTION_MANIFEST.md).
+
+### Commands
+
+```sh
+docker pull --platform linux/amd64 ucmercedandeslab/tinyos:tossim
+docker run --platform linux/amd64 -dit --name wsn-repro ucmercedandeslab/tinyos:tossim /bin/bash
+docker exec wsn-repro mkdir -p /workspace/wsn
+git archive HEAD tossim | docker exec -i wsn-repro tar -x -C /workspace/wsn --strip-components=1
+docker exec wsn-repro bash -c 'cd /workspace/wsn && sha256sum -c SOURCE_SHA256.txt'
+# inside the container, in /workspace/wsn/AdaptiveSleep_Experiments:
+python run_batch.py 2 15 results_smoke
+python run_batch.py 20 60 results_batch     # stops at traffic validation, see below
+python recover_batch.py                     # documented recovery, conditions checked first
+python summarize_batch.py
+```
+
+`git archive` copies the committed `tossim/` folder, so no local edits can
+slip into the container.
+
+### Results
+
+| Check | Expected | Got |
+|---|---|---|
+| Image digest | `sha256:47d522e3…a851b` (tossim/README.md) | same |
+| Source files vs `SOURCE_SHA256.txt` | 33 match | 33 match |
+| Python / nesC | 2.7.9 / 1.3.6 | 2.7.9 / 1.3.6 |
+| Smoke run | 24 runs, validation passes | 24 runs, all PASS (58 s) |
+| Core run | 240 runs | 240 runs, all logs complete (4 min) |
+| Traffic validation | historical: 2 comparisons 8 ns over | **same**: 2 comparisons 8 ns over (see below) |
+| `experiments.csv` (240 rows) | published | **identical** |
+| `summary_statistics.csv` | published | **identical** |
+| `paired_comparison.csv` | published | **identical** |
+
+The V1 core results are reproducible exactly, not just within rounding.
+
+### The 8 ns timestamp mismatch
+
+The batch stopped at traffic validation, as in the original run:
+`seed_44/bursty`, policy 2 (Queue-aware), largest generation-time
+difference 976,571 ns against a tolerance of 976,563 ns. After recovery, the
+only two comparisons over the strict tolerance are seed 44 and seed 46,
+both bursty, both Queue-aware, both 976,571 ns. That is the same count and
+size as the historical batch, so the effect is deterministic, not a fault
+of one machine.
+
+I checked the recovery conditions before running `recover_batch.py`: the
+same failure, all 240 raw logs present, every log ending with "Radio
+simulation finished", and no `experiments.csv`. No packets were missing or
+extra in any comparison.
+
+What the logs show (seed 44, bursty):
+
+- Node 14, packet 213 was generated at 57.735000010 s under Always-on and at
+  57.735976581 s under Queue-aware: one 1/1024 s timer tick
+  (976,562.5 ns) later, plus 9 ns.
+- One-tick shifts between policies are common: 62 packets in this run
+  alone, normally 976,562 or 976,563 ns, which is why the tolerance is
+  976,563 ns. Generation times also carry small offsets of about 9–19 ns
+  after the whole millisecond (e.g. `...000009`, `...000010`, `...976572`).
+- The failing comparison is a normal one-tick shift where the two
+  offsets differ by 9 ns.
+
+So the mismatch looks like a nanosecond-scale offset in event times added
+to an ordinary one-tick timer shift, not lost or reordered traffic. Where
+the small offsets come from inside TOSSIM is still not established.
+
+---
+
+## 5. Still to do
+
+- [ ] Share the raw logs (`reproduction/tossim/results_batch/`, about 590 MB)
+      with Atabey (V2 needs the Always-on reference logs) and Bartu (sweeps);
+      not on GitHub. They can check their copy with
+      `shasum -a 256 -c reproduction/tossim_v1_raw_logs.sha256`
+      run inside `results_batch/`.
+- [ ] Write the infrastructure/energy section of the report (18 Dec)
+- [ ] Methods presentation, 2–4 minutes (19–20 Dec)
+- [ ] Open the PR when ready; review one PR from Bartu or Atabey

@@ -36,6 +36,8 @@ FIELD = re.compile(r"(\w+)=(\d+)")
 
 P_ON_MW, P_OFF_MW, E_START_MJ = 60.0, 0.06, 0.1
 POLICIES = {0: "Always-on", 1: "Fixed Sleep", 2: "Queue-aware", 3: "Queue + Delay-aware"}
+# Names used for the same policies in combined_480_with_deadline.csv
+ALIASES = {"Fixed Sleep": ("Fixed 2000 ms",), "Queue + Delay-aware": ("Proposed",)}
 
 
 def parse_ns(h, m, s, frac):
@@ -155,7 +157,8 @@ def compare_batch(results_dir, reference_csv, duration, deadline):
         seed = int(log.parent.parent.name.split("_")[1])
         traffic = log.parent.name
         policy = POLICIES[int(log.stem.split("_")[1])]
-        row = ref.get((seed, traffic, policy))
+        row = next((ref[(seed, traffic, name)] for name in (policy, *ALIASES.get(policy, ()))
+                    if (seed, traffic, name) in ref), None)
         if row is None:
             mismatches.append((seed, traffic, policy, "missing in reference", "", ""))
             continue
