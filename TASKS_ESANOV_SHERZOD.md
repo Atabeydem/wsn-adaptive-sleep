@@ -15,10 +15,10 @@ Source: *WSN_Adaptive_Sleep_Reproduction_and_Team_Plan_EN.pdf*, pages 11–13.
 
 | Date | Planned work | Status |
 |---|---|---|
-| 12–13 Dec | Environment setup | ☑ |
-| 14–15 Dec | Python + V1 core runs | ☑ (done 17 Dec) |
-| 16–17 Dec | Log and energy validation | ☑ |
-| 18 Dec | Write the infrastructure/energy report section | ☑ (draft done 20 Dec) |
+| 12–13 Dec | Environment setup | ✅ |
+| 14–15 Dec | Python + V1 core runs | ✅ (done 17 Dec) |
+| 16–17 Dec | Log and energy validation | ✅ |
+| 18 Dec | Write the infrastructure/energy report section | ✅ (draft done 20 Dec) |
 | 19–20 Dec | Methods presentation (2–4 min) | ☐ |
 | 21 Dec | Review, defense, submission | ☐ |
 
