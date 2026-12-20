@@ -9,11 +9,12 @@
 \section{Experimental Methodology}
 \label{sec:methodology}
 
-The scheduling policies of Section~3 are evaluated with two complementary
+The scheduling policies of Section~\ref{sec:proposed_method} are evaluated with two complementary
 models: the slot-based Python simulator and the nesC~\citep{gay2003nesc}
 implementation executed in TOSSIM~\citep{levis2003tossim}. The models differ
 in traffic, channel access, service capacity, energy accounting and deadline
-metric. Their results are therefore reported separately (Sections~5 and~6)
+metric. Their results are therefore reported separately (Sections~\ref{sec:python_results}
+and~\ref{sec:tossim_results})
 and are neither pooled nor compared numerically; only trends within each
 model are compared.
 
@@ -39,9 +40,13 @@ B = \left\lfloor \frac{t_{\mathrm{slot}} - t_{\mathrm{guard}}}
 Transmissions in the Python model always succeed. Runs last 1{,}800\,s and
 the first 60\,s are excluded from all statistics.
 
-In TOSSIM, node~0 is the sink and keeps its radio on, and sensors 1--20 boot
-at $0.1 + 0.02\,(i-1)$\,s. All nodes share one simulated radio channel with
-fixed link gains and a repeated noise trace. Timers use the 1/1024\,s TinyOS
+In TOSSIM, the application is compiled for the MICAz platform. Node~0 is the
+sink and keeps its radio on, and sensors 1--20 boot at
+$0.1 + 0.02\,(i-1)$\,s. All nodes share one simulated radio channel with
+fixed link gains: $-45$\,dB between each sensor and the sink in both
+directions, and $-55$\,dB between every pair of sensors. The noise model of
+each node is built from a trace of 200 readings that repeats the values
+$-100$, $-99$, $-98$, $-101$ and $-100$\,dBm. Timers use the 1/1024\,s TinyOS
 millisecond clock, and runs last 60\,s. A packet counts as delivered only when
 the sink logs its reception; the application neither requests
 acknowledgements nor retransmits packets lost after a successful local send.
@@ -55,6 +60,8 @@ acknowledgements nor retransmits packets lost after a successful local send.
 Setting & Python (TDMA) & TinyOS/TOSSIM \\
 \midrule
 Sensors / sink & 20 / ideal sink & 20 / always-on node 0 \\
+Platform & Python 3 & MICAz (TOSSIM) \\
+Link gain & -- & sensor--sink $-45$\,dB; sensor--sensor $-55$\,dB \\
 Channel access & Own 10\,ms slot in a 200\,ms frame & Shared radio channel \\
 Packets per wake-up & up to 3 & V1: 1; V2: up to 3 local send completions \\
 Run length / warm-up & 1{,}800\,s / 60\,s & 60\,s / none \\
@@ -82,7 +89,7 @@ reference run (Section~\ref{sec:repro-tossim}).
 
 Every policy is run with the same seeds in each configuration, so policies
 are compared seed by seed. Table~\ref{tab:params} lists the parameters of the
-policies described in Section~3, and Table~\ref{tab:experiments} lists all
+policies described in Section~\ref{sec:proposed_method}, and Table~\ref{tab:experiments} lists all
 experiments.
 
 \begin{table}[t]
@@ -114,23 +121,32 @@ V2 batch cap per wake-up & 3 \\
 \centering
 \caption{Experiments and number of runs.}
 \label{tab:experiments}
-\begin{tabular}{llr}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.72\textwidth}r@{}}
 \toprule
 Model & Experiment & Runs \\
 \midrule
 Python & Main sweep: 9 policies $\times$ 3 scenarios $\times$ 20 seeds & 540 \\
 Python & Deadline and $\alpha$ sweep: $D \in \{1, 2, 4\}$\,s, $\alpha \in \{0.5, 0.75, 0.9\}$, 10 seeds & 450 \\
-Python & Policy ablation, batch size, queue threshold and capacity sweeps & 3{,}000 \\
+Python & Policy analysis: main-sweep rerun (540), ablation (600), batch size (540), queue threshold (600) and capacity (720) & 3{,}000 \\
 \addlinespace
 TOSSIM V1 & Main runs: 4 policies $\times$ 3 scenarios $\times$ 20 seeds & 240 \\
 TOSSIM V1 & Additional fixed sleep intervals (125, 250, 500, 1{,}000\,ms) & 240 \\
-TOSSIM V1 & Deadline ($0.5$--$3$\,s) and queue capacity (2--16) sweeps & 540 \\
+TOSSIM V1 & Deadline ($0.5$--$3$\,s) and queue capacity (2--16) sweeps, new simulations & 540 \\
 \addlinespace
 TOSSIM V2 & Main and fixed-sleep runs: 8 policies $\times$ 3 scenarios $\times$ 20 seeds & 480 \\
-TOSSIM V2 & QDA ablation: arrival-only and batch-only variants & 120 \\
+TOSSIM V2 & QDA ablation: arrival-only (batch cap 1) and batch-only (batch cap 3) & 120 \\
 \bottomrule
 \end{tabular}
 \end{table*}
+
+The run counts in Table~\ref{tab:experiments} are records, not distinct
+configurations. The 3{,}990 Python records include repeated configurations:
+the policy analysis re-runs the 540 main-sweep configurations to compute the
+eligible-packet DMR (Section~\ref{sec:metrics}), and its default settings
+($D = 2$\,s, $B = 3$, $q_{\mathrm{th}} = 6$, $Q = 30$) recur in several of its
+sweeps. The V1 parameter analysis contains 840 result rows: the 540 new
+simulations listed above and 300 reused results from existing runs, so it is
+counted as 540 runs.
 
 \subsection{Radio Energy Consumption Model}
 \label{sec:energy}
@@ -211,21 +227,23 @@ Metrics are computed per run and then averaged over seeds.
 \item \emph{Latency:} time from generation to delivery, for delivered packets
   only. We report the mean and the 95th percentile (P95); Python interpolates
   linearly between samples, whereas TOSSIM uses the nearest-rank definition.
-\item \emph{Deadline-miss rate (DMR):} defined differently in the two models.
-  In the original Python metric,
-  $\mathrm{DMR} = (n_{\mathrm{late}} + n_{\mathrm{drop}})/n_{\mathrm{gen}}$,
-  where late packets are delivered after $D$ and packets still queued at the
-  end appear only in the denominator. In TOSSIM a packet is eligible only if
-  its deadline falls strictly before the horizon,
-  $t_{\mathrm{gen}} + D < 60$\,s, and
+\item \emph{Deadline-miss rate (DMR):} the main deadline metric is the
+  eligible-packet DMR. For a run that ends at the simulation horizon $H$, a
+  packet is eligible only if its deadline falls strictly before the horizon,
+  $t_{\mathrm{gen}} + D < H$, and
   \begin{equation}
   \mathrm{DMR} = \frac{\lvert\{\text{eligible, not received within } D\}\rvert}
-                      {\lvert\{\text{eligible}\}\rvert},
+                      {\lvert\{\text{eligible}\}\rvert}.
   \label{eq:dmr}
   \end{equation}
-  so lost packets count as misses and a packet received exactly at $D$ is on
-  time. The policy analysis in Section~5 also applies Eq.~\eqref{eq:dmr} to
-  the Python model.
+  Lost, late and still-queued eligible packets all count as misses, and a
+  packet received exactly at $D$ is on time. TOSSIM uses $H = 60$\,s. The
+  policy analysis in Section~\ref{sec:python_results} applies the same
+  definition to the Python model, with $H$ equal to the simulated time and
+  packets generated during the warm-up excluded. The original Python metric,
+  $(n_{\mathrm{late}} + n_{\mathrm{drop}})/n_{\mathrm{gen}}$, counts packets
+  still queued at the end only in the denominator and is reported for
+  comparison with the published results.
 \item \emph{Energy:} mean radio power per node for Python
   (Eq.~\eqref{eq:ewake}) and total sensor radio energy for TOSSIM
   (Eq.~\eqref{eq:etossim}).
@@ -233,10 +251,11 @@ Metrics are computed per run and then averaged over seeds.
   the radio duty cycle.
 \end{itemize}
 
-Each configuration is summarised by its mean over seeds. For TOSSIM we report
-95\% Student-$t$ confidence intervals over the 20 seed-level values and
-compare policies through paired, seed-by-seed differences; the intervals are
-not adjusted for multiple comparisons. The original Python summary uses a
+Each configuration is summarised by its mean over seeds. For TOSSIM and for
+the Python policy analysis we report 95\% Student-$t$ confidence intervals
+over the seed-level values and compare policies through paired, seed-by-seed
+differences, also with Student-$t$ intervals; the intervals are not adjusted
+for multiple comparisons. The original Python summary script uses a
 normal-approximation interval, $1.96\, s/\sqrt{n}$. Because TOSSIM traffic is
 deterministic and the topology fixed, its intervals capture only the
 variation caused by simulator randomness, not uncertainty over traffic

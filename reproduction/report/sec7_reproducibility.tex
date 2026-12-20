@@ -10,7 +10,7 @@
 \label{sec:reproducibility}
 
 The published results were checked independently before the analysis in
-Sections~5 and~6. The simulations were re-run in a clean environment, the
+Sections~\ref{sec:python_results} and~\ref{sec:tossim_results}. The simulations were re-run in a clean environment, the
 outputs were compared value by value with the published data, and the TOSSIM
 metrics were recomputed from the raw logs by a separately written parser. No
 simulator code or published result was changed in the process; all
@@ -94,25 +94,28 @@ rounded up). In the original batch this check stopped on two comparisons that
 exceeded the tolerance by 8\,ns, and a recovery script with a
 976{,}583\,ns tolerance was used to export the results. Our run failed on
 exactly the same two comparisons (seeds 44 and 46, bursty traffic, queue-aware
-policy), each with a difference of 976{,}571\,ns. Since the same failure
-recurs with the same size on a different machine, it is deterministic and not
-a fault of one run. In seed~44, packet 213 of node~14 is generated at
+policy), each with a difference of 976{,}571\,ns. Because the same failure
+recurs with the same size on a different machine, it is reproducible and not
+the fault of a single run. In seed~44, packet 213 of node~14 is generated at
 57.735000010\,s under Always-on and at 57.735976581\,s under Queue-aware: one
 timer tick later, plus 9\,ns. Of the 4{,}540 packets in that comparison,
 4{,}353 have identical generation times, 117 differ by at most 20\,ns, 67 by
 about one tick, two by less than a tick and one by 976{,}571\,ns. In all 180
-comparisons the set of packets is identical. The failure is therefore a
-nanosecond-scale offset added to an ordinary one-tick timer shift, not lost
-or reordered traffic. The recovery script was used only after confirming its
+comparisons the set of packets is identical. In the logs, the failure thus
+appears as a nanosecond-scale offset added to an ordinary one-tick timer
+shift, not as lost or reordered traffic. The recovery script was used only after confirming its
 documented conditions: the same failure, all 240 logs complete and no
-exported result file. Where the nanosecond offsets originate inside TOSSIM has
-not been established.
+exported result file. We describe only what the logs show: the internal cause of the
+nanosecond offsets in TOSSIM has not been established.
 
 \subsection{Packet Accounting, Energy Validation and Software Testing}
 \label{sec:testing}
 
-An automated test suite of 1{,}295 tests (pytest) checks the Python
-simulator, the parser and the published TOSSIM data:
+The verification work added 1{,}295 automated tests (pytest) for the Python
+simulator, the parser and the published TOSSIM data. Together with nine
+policy regression tests added for the policy analysis, the repository's
+combined suite has 1{,}304 tests, all of which pass. The verification tests
+cover:
 
 \begin{itemize}
 \item \emph{Packet accounting:} in every run,
@@ -140,7 +143,7 @@ To check that these tests would detect real mistakes, 21 small errors were
 introduced into a copy of the code one at a time (mutation
 testing~\citep{jia2011mutation}), for example a wrong radio current, an
 uncharged ACK, an off-by-one P95, a wrong deadline boundary or an ignored
-missing log. The test suite failed for all 21. Earlier rounds of this check
+missing log. The verification tests failed for all 21. Earlier rounds of this check
 exposed gaps in the traffic, percentile and boundary tests, which were closed
 before the final run.
 
