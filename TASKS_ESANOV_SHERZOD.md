@@ -5,7 +5,7 @@
 **Branch:** `team/simulator-energy`
 **Reviewers:** Bartu and Atabey
 **Final submission:** 21 December 2026
-**Pull request:** [#3](https://github.com/Atabeydem/wsn-adaptive-sleep/pull/3), open; review points fixed in `46bf252`
+**Pull request:** [#3](https://github.com/Atabeydem/wsn-adaptive-sleep/pull/3), **merged** into `main` by Atabey on 20 Dec (review points fixed in `46bf252`)
 
 Source: *WSN_Adaptive_Sleep_Reproduction_and_Team_Plan_EN.pdf*, pages 11–13.
 
@@ -18,7 +18,7 @@ Source: *WSN_Adaptive_Sleep_Reproduction_and_Team_Plan_EN.pdf*, pages 11–13.
 | 12–13 Dec | Environment setup | ☑ |
 | 14–15 Dec | Python + V1 core runs | ☑ (done 17 Dec) |
 | 16–17 Dec | Log and energy validation | ☑ |
-| 18 Dec | Write the infrastructure/energy report section | ☐ **overdue** |
+| 18 Dec | Write the infrastructure/energy report section | ☑ (draft done 20 Dec) |
 | 19–20 Dec | Methods presentation (2–4 min) | ☐ |
 | 21 Dec | Review, defense, submission | ☐ |
 
@@ -127,7 +127,8 @@ The image is built only for x86, so use `--platform linux/amd64`. It runs under 
   docker cp wsn-repro:/workspace/wsn/AdaptiveSleep_Experiments/results_smoke ~/wsn-repro-results/
   docker cp wsn-repro:/workspace/wsn/AdaptiveSleep_Experiments/results_batch ~/wsn-repro-results/
   ```
-- [ ] Share the V1 core raw logs with **Atabey** (needed for V2) and **Bartu** (needed for sweeps). Use a shared drive, **not GitHub**.
+- [x] Share the V1 core raw logs with **Atabey** (needed for V2) and **Bartu** (needed for sweeps). Use a shared drive, **not GitHub**.
+  *Done: 68 MB archive + README in Google Drive (anyone with the link can view); link and setup steps in the PR #3 description.*
   *Logs are in `reproduction/tossim/results_batch/` (~590 MB); checksums in `reproduction/tossim_v1_raw_logs.sha256`.*
 - [x] Write a **manifest** (`REPRODUCTION_MANIFEST.md`) containing:
   - commit SHA, Docker image ID, nesC and Python versions, host machine (arm64 with amd64 emulation)
@@ -169,10 +170,11 @@ Branch `team/simulator-energy` → `main`, reviewed by Bartu and Atabey.
 
 ## Report, presentation and review
 
-- [ ] **Report section (18 Dec):** simulation infrastructure, traffic, energy model, reproducibility results. Label reproduced and historical results separately.
+- [x] **Report section (18 Dec):** simulation infrastructure, traffic, energy model, reproducibility results. Label reproduced and historical results separately.
+  *Draft in `reproduction/report_section_S1_S2.tex` (merged with PR #3). Still to add: AI-tool disclosure in the contribution paragraph.*
 - [ ] **Methods presentation (19–20 Dec):** 2–4 minutes
 - [ ] **Review** at least one PR from Bartu or Atabey
-  - Bartu also has an unreviewed branch `feature/python-policy-analysis` (3,000 Python runs testing each part of QDA)
+  - Bartu's `feature/python-policy-analysis` was merged as PR #4 on 20 Dec without my review; review the next open PR instead
 - [ ] Prepare to answer at least one **defense question outside my area** (e.g. how V2 arrival rescheduling works, or why batch-only makes deadline misses worse)
 
 ---
