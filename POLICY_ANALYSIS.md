@@ -1,6 +1,6 @@
 # Scheduling-policy analysis (Python)
 
-Additional Python experiments for the CE605 final report (Section 6 and Section 11 of the report). Author: Bartu Nurgün.
+Additional Python experiments for the scheduling-policy analysis. Author: Bartu Nurgün.
 
 `policy_experiments.py` adds 3,000 Python runs that separate the parts of the QDA policy. All new code is in `sim/extensions.py`; no existing file is modified. It adds two policy variants, **Age-only** (`AgeOnly`, packet-age bound only, no queue rule) and **QDA without arrival hook** (`JointNoArrival`, arrivals during sleep cannot bring the wake-up forward), a config with an optional per-slot `batch_limit` (`ExtConfig`), and a copy of the simulator's `run` that also reports `dmr_eligible`, a censoring-aware deadline miss rate with the same definition as the TOSSIM DMR. With the original policies and default settings it reproduces `results.csv` exactly.
 
@@ -29,7 +29,7 @@ Mean DMR (%) over 20 seeds, `D = 2 s`, `Q = 30`, `q_th = 6`, `B = 3` (power per 
 To run the scheduling-policy experiments and regenerate the report tables and figures (needs `pandas` and `scipy` in addition to `requirements.txt`):
 
 ```sh
-python -m pip install -r requirements-analysis.txt
+python -m pip install -r requirements.txt -r requirements-analysis.txt
 python policy_experiments.py --seeds 20 --out policy_experiments.csv
 python report_additions.py
 ```

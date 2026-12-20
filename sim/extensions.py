@@ -150,8 +150,11 @@ def run(cfg, policy, arrivals, trace_node=None, return_delays=False):
     # only packets whose deadline expired before the horizon H are eligible;
     # lost, late and still-queued eligible packets all count as misses.
     H = n_frames * T
-    eligible = sum(int(((nd.arr >= cfg.warmup) & (nd.arr + cfg.deadline < H)).sum())
-                   for nd in nodes)
+    eligible = 0
+    for nd in nodes:
+        processed = np.asarray(nd.arr[:nd.ptr], dtype=float)
+        eligible += int(((processed >= cfg.warmup) &
+                         (processed + cfg.deadline < H)).sum())
     ontime = int((np.asarray(ontime_arrivals) + cfg.deadline < H).sum()) if ontime_arrivals else 0
     dmr_eligible = 1.0 - ontime / eligible if eligible else float("nan")
 
