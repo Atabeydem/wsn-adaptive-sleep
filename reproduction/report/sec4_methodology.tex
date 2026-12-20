@@ -9,47 +9,48 @@
 \section{Experimental Methodology}
 \label{sec:methodology}
 
-The scheduling policies of Section~\ref{sec:proposed_method} are evaluated with two complementary
-models: the slot-based Python simulator and the nesC~\citep{gay2003nesc}
-implementation executed in TOSSIM~\citep{levis2003tossim}. The models differ
+We evaluate the scheduling policies of Section~\ref{sec:proposed_method} in
+two models: the slot-based Python simulator and the nesC~\citep{gay2003nesc}
+implementation run in TOSSIM~\citep{levis2003tossim}. The two models differ
 in traffic, channel access, service capacity, energy accounting and deadline
-metric. Their results are therefore reported separately (Sections~\ref{sec:python_results}
-and~\ref{sec:tossim_results})
-and are neither pooled nor compared numerically; only trends within each
-model are compared.
+metric, so we report their results separately
+(Sections~\ref{sec:python_results} and~\ref{sec:tossim_results}). Results
+from the two models are never pooled or compared numerically; we compare
+only the trends within each model.
 
 \subsection{Simulation Configuration and Traffic Scenarios}
 \label{sec:config}
 
-Both models use a single-hop network of 20 sensor nodes and one sink that is
-always available. Each sensor stores packets in a finite first-in, first-out
-queue and drops a new packet when the queue is full.
-Table~\ref{tab:setup} summarises the configuration of the two models.
+Both models use a single-hop network with 20 sensor nodes and one sink that
+is always available. Each sensor keeps its packets in a finite first-in,
+first-out queue and drops a new packet if the queue is full.
+Table~\ref{tab:setup} gives the configuration of both models.
 
-In the Python model each node owns one 10\,ms slot in a TDMA frame of
-$T = 200$\,ms. An awake node listens for a 1\,ms guard time and then sends up
-to $B$ packets, each followed by a 0.5\,ms acknowledgement turnaround. A
-60-byte packet at the IEEE~802.15.4 rate of 250\,kbit/s~\citep{ieee802154}
-occupies $t_{\mathrm{pkt}} = 1.92$\,ms, so
+In the Python model, each node owns one 10\,ms slot in a TDMA frame of
+$T = 200$\,ms. When a node wakes up, it listens for a 1\,ms guard time and
+then sends up to $B$ packets, with a 0.5\,ms acknowledgement turnaround after
+each one. A 60-byte packet at the IEEE~802.15.4 rate of
+250\,kbit/s~\citep{ieee802154} takes $t_{\mathrm{pkt}} = 1.92$\,ms, which
+gives
 \begin{equation}
 B = \left\lfloor \frac{t_{\mathrm{slot}} - t_{\mathrm{guard}}}
                        {t_{\mathrm{pkt}} + t_{\mathrm{ACK}}} \right\rfloor
   = \left\lfloor \frac{10 - 1}{1.92 + 0.5} \right\rfloor = 3 .
 \label{eq:batch}
 \end{equation}
-Transmissions in the Python model always succeed. Runs last 1{,}800\,s and
-the first 60\,s are excluded from all statistics.
+Transmissions in this model never fail. Each run lasts 1{,}800\,s, and we
+exclude the first 60\,s from all statistics.
 
-In TOSSIM, the application is compiled for the MICAz platform. Node~0 is the
-sink and keeps its radio on, and sensors 1--20 boot at
-$0.1 + 0.02\,(i-1)$\,s. All nodes share one simulated radio channel with
-fixed link gains: $-45$\,dB between each sensor and the sink in both
-directions, and $-55$\,dB between every pair of sensors. The noise model of
-each node is built from a trace of 200 readings that repeats the values
-$-100$, $-99$, $-98$, $-101$ and $-100$\,dBm. Timers use the 1/1024\,s TinyOS
-millisecond clock, and runs last 60\,s. A packet counts as delivered only when
-the sink logs its reception; the application neither requests
-acknowledgements nor retransmits packets lost after a successful local send.
+For TOSSIM, the application is compiled for the MICAz platform. Node~0 acts
+as the sink and never turns its radio off, and sensors 1--20 boot at
+$0.1 + 0.02\,(i-1)$\,s. All nodes share a single simulated radio channel with
+fixed link gains of $-45$\,dB between each sensor and the sink (in both
+directions) and $-55$\,dB between any two sensors. Each node's noise model
+comes from a 200-reading trace that repeats the values $-100$, $-99$, $-98$,
+$-101$ and $-100$\,dBm. Timers run on the 1/1024\,s TinyOS millisecond clock,
+and each run lasts 60\,s. We count a packet as delivered only when the sink
+logs its reception. The application does not request acknowledgements and
+does not retransmit packets that are lost after a successful local send.
 
 \begin{table*}[t]
 \centering
@@ -74,23 +75,23 @@ Seeds & 20 per configuration (sweep: 10) & 20 (42--61) \\
 \end{tabular}
 \end{table*}
 
-Three traffic scenarios are used in both models (Table~\ref{tab:setup}). In
-the Python model arrivals are random: Poisson processes for low and high
-traffic, and an ON/OFF process with exponentially distributed period lengths
-for bursty traffic. Arrival times depend only on the seed, the scenario and
-the node, so every policy sees the same packets in a given run. TOSSIM
-arrivals are periodic and identical for every seed; the seed changes only the
-simulator's internal randomness. The TOSSIM batch scripts check that every
-policy generates the same packets at the same times as the Always-on
-reference run (Section~\ref{sec:repro-tossim}).
+Both models use the same three traffic scenarios (Table~\ref{tab:setup}).
+Python arrivals are random: low and high traffic follow Poisson processes,
+and bursty traffic follows an ON/OFF process whose period lengths are
+exponentially distributed. Since arrival times depend only on the seed, the
+scenario and the node, every policy sees the same packets in a given run. In
+TOSSIM the arrivals are periodic and do not change with the seed, which
+affects only the simulator's internal randomness. The TOSSIM batch scripts
+also check that each policy generates the same packets at the same times as
+the Always-on reference run (Section~\ref{sec:repro-tossim}).
 
 \subsection{Experimental Design and Parameter Settings}
 \label{sec:design}
 
-Every policy is run with the same seeds in each configuration, so policies
-are compared seed by seed. Table~\ref{tab:params} lists the parameters of the
-policies described in Section~\ref{sec:proposed_method}, and Table~\ref{tab:experiments} lists all
-experiments.
+In each configuration we run every policy with the same seeds, which lets us
+compare policies seed by seed. Table~\ref{tab:params} gives the parameters of
+the policies from Section~\ref{sec:proposed_method}, and
+Table~\ref{tab:experiments} lists all experiments.
 
 \begin{table}[t]
 \centering
@@ -139,26 +140,26 @@ TOSSIM V2 & QDA ablation: arrival-only (batch cap 1) and batch-only (batch cap 3
 \end{tabular}
 \end{table*}
 
-The run counts in Table~\ref{tab:experiments} are records, not distinct
-configurations. The 3{,}990 Python records include repeated configurations:
-the policy analysis re-runs the 540 main-sweep configurations to compute the
+The run counts in Table~\ref{tab:experiments} count records, and some
+records repeat a configuration. Among the 3{,}990 Python records, the policy
+analysis re-runs the 540 main-sweep configurations to compute the
 eligible-packet DMR (Section~\ref{sec:metrics}), and its default settings
-($D = 2$\,s, $B = 3$, $q_{\mathrm{th}} = 6$, $Q = 30$) recur in several of its
-sweeps. The V1 parameter analysis contains 840 result rows: the 540 new
-simulations listed above and 300 reused results from existing runs, so it is
-counted as 540 runs.
+($D = 2$\,s, $B = 3$, $q_{\mathrm{th}} = 6$, $Q = 30$) appear again in
+several of its sweeps. The V1 parameter analysis has 840 result rows: 540
+come from the new simulations listed above and 300 are reused from existing
+runs, so we count it as 540 runs.
 
 \subsection{Radio Energy Consumption Model}
 \label{sec:energy}
 
-Neither model measures energy on hardware: both estimate radio energy from
-the time the radio spends in each state. CPU and sensing energy are not
-included.
+Neither model measures energy on real hardware. Both estimate radio energy
+from how long the radio stays in each state, and neither includes CPU or
+sensing energy.
 
-\paragraph{Python model.} Energy is accumulated per node and frame as
-$E = V \sum_s I_s t_s$, using the approximate CC2420
-values~\citep{cc2420} in Table~\ref{tab:radio}. In a frame in which a node
-wakes and sends $n \le B$ packets,
+\paragraph{Python model.} The simulator accumulates energy per node and per
+frame as $E = V \sum_s I_s t_s$, with the approximate CC2420
+values~\citep{cc2420} of Table~\ref{tab:radio}. If a node wakes up in a frame
+and sends $n \le B$ packets,
 \begin{equation}
 \begin{split}
 E_{\mathrm{wake}}(n) = V \bigl[\, & I_{\mathrm{RX}} (t_{\mathrm{wake}}
@@ -170,14 +171,14 @@ E_{\mathrm{wake}}(n) = V \bigl[\, & I_{\mathrm{RX}} (t_{\mathrm{wake}}
 \end{equation}
 where $t_{\mathrm{act}} = t_{\mathrm{wake}} + t_{\mathrm{guard}}
 + n\,(t_{\mathrm{ACK}} + t_{\mathrm{pkt}})$. A frame spent asleep costs
-$V I_{\mathrm{sleep}} T$, and an always-on node listens whenever it does not
-transmit:
+$V I_{\mathrm{sleep}} T$. An always-on node listens whenever it is not
+transmitting, so
 $E_{\mathrm{on}}(n) = V [ I_{\mathrm{TX}}\, n\, t_{\mathrm{pkt}} +
-I_{\mathrm{RX}} (T - n\, t_{\mathrm{pkt}}) ]$. The reported metric is the
-mean radio power per node: energy after warm-up divided by the measured time.
-An idle wake-up thus costs 0.1247\,mJ, about ten times a frame spent asleep
-(0.012\,mJ), so the energy of the adaptive policies grows with the number of
-wake-ups.
+I_{\mathrm{RX}} (T - n\, t_{\mathrm{pkt}}) ]$. We report the mean radio
+power per node, that is, the energy after warm-up divided by the measured
+time. With these values an idle wake-up costs 0.1247\,mJ, about ten times as
+much as a frame spent asleep (0.012\,mJ), so the energy of the adaptive
+policies grows with the number of wake-ups.
 
 \begin{table}[t]
 \centering
@@ -200,35 +201,36 @@ Packet size / bit rate & 60\,B / 250\,kbit/s \\
 \end{tabular}
 \end{table}
 
-\paragraph{TOSSIM model.} TOSSIM does not model energy, so it is estimated
-from the radio events in the simulation log. Each sensor's radio is off from
-boot and then follows the logged switch-on and switch-off events until the
-60\,s horizon. The total sensor energy is
+\paragraph{TOSSIM model.} TOSSIM has no energy model, so we estimate energy
+from the radio events in the simulation log. A sensor's radio is off at boot
+and then follows the logged switch-on and switch-off events up to the 60\,s
+horizon. The total sensor energy is
 \begin{equation}
 E_{\mathrm{TOSSIM}}\,[\mathrm{mJ}] = \sum_{i=1}^{20} \bigl(
   60\, t^{(i)}_{\mathrm{ON}} + 0.06\, t^{(i)}_{\mathrm{OFF}}
   + 0.1\, n^{(i)}_{\mathrm{start}} \bigr),
 \label{eq:etossim}
 \end{equation}
-with times in seconds: 60\,mW while the radio is on, 0.06\,mW while it is off
-and 0.1\,mJ per radio start. The sink is excluded. The first radio start of
-each sensor is charged but not counted as a wake-up. The model does not
-distinguish transmit from receive power.
+where times are in seconds: the radio draws 60\,mW when on and 0.06\,mW when
+off, and each radio start costs 0.1\,mJ. The sink is not included. The first
+radio start of each sensor is charged, but it does not count as a wake-up.
+Transmit and receive power are treated as the same.
 
 \subsection{Performance Metrics and Statistical Analysis}
 \label{sec:metrics}
 
-Metrics are computed per run and then averaged over seeds.
+All metrics are computed for each run and then averaged over the seeds.
 
 \begin{itemize}
-\item \emph{Packet delivery rate (PDR):} delivered packets divided by
-  generated packets. In TOSSIM a packet is delivered when the sink logs its
-  first reception.
-\item \emph{Latency:} time from generation to delivery, for delivered packets
-  only. We report the mean and the 95th percentile (P95); Python interpolates
-  linearly between samples, whereas TOSSIM uses the nearest-rank definition.
-\item \emph{Deadline-miss rate (DMR):} the main deadline metric is the
-  eligible-packet DMR. For a run that ends at the simulation horizon $H$, a
+\item \emph{Packet delivery rate (PDR):} the number of delivered packets
+  divided by the number of generated packets. In TOSSIM, a packet counts as
+  delivered when the sink logs its first reception.
+\item \emph{Latency:} the time from generation to delivery, measured only for
+  delivered packets. We report the mean and the 95th percentile (P95). The
+  Python scripts interpolate linearly between samples, while the TOSSIM
+  scripts use the nearest-rank definition.
+\item \emph{Deadline-miss rate (DMR):} our main deadline metric is the
+  eligible-packet DMR. When a run ends at the simulation horizon $H$, a
   packet is eligible only if its deadline falls strictly before the horizon,
   $t_{\mathrm{gen}} + D < H$, and
   \begin{equation}
@@ -236,14 +238,14 @@ Metrics are computed per run and then averaged over seeds.
                       {\lvert\{\text{eligible}\}\rvert}.
   \label{eq:dmr}
   \end{equation}
-  Lost, late and still-queued eligible packets all count as misses, and a
-  packet received exactly at $D$ is on time. TOSSIM uses $H = 60$\,s. The
-  policy analysis in Section~\ref{sec:python_results} applies the same
-  definition to the Python model, with $H$ equal to the simulated time and
-  packets generated during the warm-up excluded. The original Python metric,
-  $(n_{\mathrm{late}} + n_{\mathrm{drop}})/n_{\mathrm{gen}}$, counts packets
-  still queued at the end only in the denominator and is reported for
-  comparison with the published results.
+  Eligible packets that are lost, late or still queued all count as misses,
+  and a packet received exactly at $D$ counts as on time. TOSSIM uses
+  $H = 60$\,s. The policy analysis in Section~\ref{sec:python_results} uses
+  the same definition for the Python model, with $H$ equal to the simulated
+  time and without the packets generated during warm-up. For comparison with
+  the published results we also report the original Python metric,
+  $(n_{\mathrm{late}} + n_{\mathrm{drop}})/n_{\mathrm{gen}}$, which counts
+  packets still queued at the end only in the denominator.
 \item \emph{Energy:} mean radio power per node for Python
   (Eq.~\eqref{eq:ewake}) and total sensor radio energy for TOSSIM
   (Eq.~\eqref{eq:etossim}).
@@ -251,12 +253,12 @@ Metrics are computed per run and then averaged over seeds.
   the radio duty cycle.
 \end{itemize}
 
-Each configuration is summarised by its mean over seeds. For TOSSIM and for
-the Python policy analysis we report 95\% Student-$t$ confidence intervals
-over the seed-level values and compare policies through paired, seed-by-seed
-differences, also with Student-$t$ intervals; the intervals are not adjusted
-for multiple comparisons. The original Python summary script uses a
-normal-approximation interval, $1.96\, s/\sqrt{n}$. Because TOSSIM traffic is
-deterministic and the topology fixed, its intervals capture only the
-variation caused by simulator randomness, not uncertainty over traffic
-patterns or network layouts.
+Each configuration is summarised by its mean over the seeds. For TOSSIM and
+for the Python policy analysis we give 95\% Student-$t$ confidence intervals
+over the seed-level values. Policies are compared through paired,
+seed-by-seed differences, again with Student-$t$ intervals, and we do not
+adjust the intervals for multiple comparisons. The original Python summary
+script uses a normal-approximation interval, $1.96\, s/\sqrt{n}$. Because the
+TOSSIM traffic is deterministic and the topology is fixed, its intervals
+reflect only the variation caused by simulator randomness. They say nothing
+about uncertainty over traffic patterns or network layouts.
