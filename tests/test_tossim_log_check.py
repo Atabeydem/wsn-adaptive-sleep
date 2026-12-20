@@ -89,20 +89,33 @@ def test_radio_time_and_energy(result):
     assert result["duty_cycle_pct"] == pytest.approx(100 * 18.68 / 19.78)
 
 
-def test_eligibility_boundary_at_the_horizon():
-    """Deadline exactly at the horizon counts; 1 ns later does not.
+def test_eligibility_boundary_matches_original():
+    """Eligible only if the deadline is strictly before the horizon.
 
-    Horizon 10 s, deadline 1 s: a packet generated at 9.000000000 s has its
-    deadline at 10 s and is eligible; one generated at 9.000000001 s is not.
-    Neither is received, so both would be misses if eligible.
+    The original analyze_all_deadlines.py uses
+    `generation_time + deadline < horizon`. Horizon 10 s, deadline 1 s:
+    a packet generated at 8.999999999 s is eligible; one generated at exactly
+    9.000000000 s (deadline == horizon) is not, nor is one at 9.000000001 s.
+    None is received, so every eligible packet is a miss.
     """
     log = ("0:0:8.999999999 DEBUG (1): ENQUEUE: node=1 seq=1 queue=1 radio=0\n"
            "0:0:9.000000000 DEBUG (1): ENQUEUE: node=1 seq=2 queue=2 radio=0\n"
            "0:0:9.000000001 DEBUG (1): ENQUEUE: node=1 seq=3 queue=3 radio=0\n")
     r = tlc.analyze(log.splitlines(), duration_s=10.0, deadline_s=1.0)
     assert r["generated"] == 3
-    assert r["eligible_packets"] == 2
-    assert r["eligible_missed"] == 2
+    assert r["eligible_packets"] == 1
+    assert r["eligible_missed"] == 1
+    assert r["deadline_miss_rate_pct"] == pytest.approx(100.0)
+
+
+def test_packet_with_deadline_at_horizon_is_excluded_even_if_on_time():
+    """Deadline == horizon: not eligible, though it is delivered on time."""
+    log = ("0:0:9.000000000 DEBUG (1): ENQUEUE: node=1 seq=1 queue=1 radio=1\n"
+           "0:0:9.500000000 DEBUG (0): RX: sink=0 source=1 seq=1\n")
+    r = tlc.analyze(log.splitlines(), duration_s=10.0, deadline_s=1.0)
+    assert r["delivered"] == 1
+    assert r["eligible_packets"] == 0
+    assert r["deadline_miss_rate_pct"] is None
 
 
 def test_on_time_boundary_is_inclusive():

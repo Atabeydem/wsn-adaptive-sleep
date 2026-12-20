@@ -10,7 +10,9 @@ Definitions used
               for packets that were generated
   latency     first sink RX time - generation time (delivered packets only)
   P95         nearest rank
-  eligible    generated packets whose deadline (gen + D) is <= the horizon
+  eligible    generated packets whose deadline (gen + D) is strictly before
+              the horizon, as in analyze_all_deadlines.py
+  on time     delivered with latency <= D (inclusive)
   DMR         100 * (eligible - eligible delivered within D) / eligible
   energy (mJ) sum over sensors (sink excluded) of
               60 * ON_s + 0.06 * OFF_s + 0.1 * radio starts
@@ -23,6 +25,9 @@ Usage
   python reproduction/tossim_log_check.py --batch RESULTS_DIR --reference CSV
       RESULTS_DIR is a run_batch.py output folder (seed_*/<traffic>/raw_<p>.log).
       Every run is compared with the matching row of the reference CSV.
+      Every reference row in scope must have a log; a missing log, or a log
+      with no reference row, fails the check. Scope: the four primary
+      policies, optionally narrowed with --seeds and --traffic.
 """
 import argparse
 import csv
@@ -104,7 +109,7 @@ def analyze(lines, duration_s=60.0, deadline_s=1.0, sink=0):
     late = sum(v > deadline for v in lat.values())
     on_time = delivered - late
 
-    eligible = [k for k, g in gen_time.items() if g + deadline <= horizon]
+    eligible = [k for k, g in gen_time.items() if g + deadline < horizon]
     eligible_on_time = sum(1 for k in eligible if k in lat and lat[k] <= deadline)
 
     on_s = sum(st["on_ns"] for st in radio.values()) / 1e9
@@ -136,49 +141,92 @@ def analyze(lines, duration_s=60.0, deadline_s=1.0, sink=0):
     }
 
 
-# Columns compared in --batch mode, with the tolerance for each.
-# CSV values are rounded to 4 decimals for some columns, so allow 5e-5.
+# Columns compared in --batch mode, with an ABSOLUTE tolerance for each.
+# The first five are written rounded to 4 decimals ("%.4f"), so the true value
+# may differ from the CSV by at most half a unit in the last place (5e-5).
+# The others are stored at full precision and must agree to float rounding.
 INT_COLS = ["generated", "delivered", "overflow", "wakeups",
             "eligible_packets", "eligible_on_time", "eligible_missed"]
-FLOAT_COLS = {"delivery_rate_pct": 5e-5, "mean_latency_s": 5e-5, "p95_latency_s": 5e-5,
-              "deadline_violation_pct": 5e-5, "on_time_delivery_pct": 5e-5,
-              "radio_on_time_s": 1e-6, "radio_off_time_s": 1e-6,
-              "total_energy_mj": 1e-4, "deadline_miss_rate_pct": 5e-5}
+ROUNDED_4DP_TOL = 5e-5 + 1e-12
+ABS_TOL = {
+    "delivery_rate_pct": ROUNDED_4DP_TOL,
+    "mean_latency_s": ROUNDED_4DP_TOL,
+    "p95_latency_s": ROUNDED_4DP_TOL,
+    "deadline_violation_pct": ROUNDED_4DP_TOL,
+    "on_time_delivery_pct": ROUNDED_4DP_TOL,
+    "radio_on_time_s": 1e-9,
+    "radio_off_time_s": 1e-9,
+    "duty_cycle_pct": 1e-9,
+    "total_energy_mj": 1e-6,
+    "deadline_miss_rate_pct": 1e-9,
+}
+NAME_TO_ID = {name: pid for pid, name in POLICIES.items()}
+for _name, _aliases in ALIASES.items():
+    for _alias in _aliases:
+        NAME_TO_ID[_alias] = NAME_TO_ID[_name]
 
 
-def compare_batch(results_dir, reference_csv, duration, deadline):
-    ref = {}
+def value_matches(col, reference, mine):
+    """True when a reproduced value agrees with the reference CSV value."""
+    if col in INT_COLS:
+        return int(float(reference)) == mine
+    return abs(float(reference) - mine) <= ABS_TOL[col]
+
+
+def compare_batch(results_dir, reference_csv, duration, deadline,
+                  seeds=None, traffics=None, out=print):
+    """Compare every run in scope; return 0 only if all match and none is missing."""
+    def in_scope(seed, traffic):
+        return (seeds is None or seed in seeds) and (traffics is None or traffic in traffics)
+
+    expected = {}                                   # (seed, traffic, policy_id) -> row
     with open(reference_csv) as fh:
         for row in csv.DictReader(fh):
-            ref[(int(row["seed"]), row["traffic"], row["policy"])] = row
+            pid = NAME_TO_ID.get(row["policy"])
+            seed, traffic = int(row["seed"]), row["traffic"]
+            if pid is None or not in_scope(seed, traffic):
+                continue                            # e.g. "Fixed 125 ms" sweep rows
+            key = (seed, traffic, pid)
+            if key in expected:
+                raise SystemExit(f"{reference_csv}: duplicate row for {key}")
+            expected[key] = row
 
-    checked, mismatches = 0, []
-    for log in sorted(Path(results_dir).glob("seed_*/*/raw_*.log")):
+    found = {}
+    for log in Path(results_dir).glob("seed_*/*/raw_*.log"):
         seed = int(log.parent.parent.name.split("_")[1])
         traffic = log.parent.name
-        policy = POLICIES[int(log.stem.split("_")[1])]
-        row = next((ref[(seed, traffic, name)] for name in (policy, *ALIASES.get(policy, ()))
-                    if (seed, traffic, name) in ref), None)
-        if row is None:
-            mismatches.append((seed, traffic, policy, "missing in reference", "", ""))
-            continue
-        with open(log) as fh:
-            mine = analyze(fh, duration, deadline)
-        checked += 1
-        for col in INT_COLS:
-            if col in row and row[col] != "" and int(float(row[col])) != mine[col]:
-                mismatches.append((seed, traffic, policy, col, row[col], mine[col]))
-        for col, tol in FLOAT_COLS.items():
-            if col not in row or row[col] in ("", "N/A") or mine[col] is None:
-                continue
-            if abs(float(row[col]) - mine[col]) > tol * max(1.0, abs(float(row[col]))):
-                mismatches.append((seed, traffic, policy, col, row[col], mine[col]))
+        pid = int(log.stem.split("_")[1])
+        if in_scope(seed, traffic):
+            found[(seed, traffic, pid)] = log
 
-    print(f"runs checked: {checked}")
-    print(f"mismatching values: {len(mismatches)}")
+    missing = sorted(set(expected) - set(found))
+    unexpected = sorted(set(found) - set(expected))
+    mismatches = []
+    for key in sorted(set(expected) & set(found)):
+        row = expected[key]
+        with open(found[key]) as fh:
+            mine = analyze(fh, duration, deadline)
+        for col in INT_COLS + list(ABS_TOL):
+            if col not in row or row[col] in ("", "N/A"):
+                continue
+            if mine[col] is None or not value_matches(col, row[col], mine[col]):
+                mismatches.append((*key, col, row[col], mine[col]))
+
+    checked = len(set(expected) & set(found))
+    out(f"runs expected: {len(expected)}")
+    out(f"runs checked: {checked}")
+    out(f"missing logs: {len(missing)}")
+    for seed, traffic, pid in missing[:50]:
+        out(f"  missing seed_{seed}/{traffic}/raw_{pid}.log ({POLICIES[pid]})")
+    out(f"logs without a reference row: {len(unexpected)}")
+    for seed, traffic, pid in unexpected[:50]:
+        out(f"  unexpected seed_{seed}/{traffic}/raw_{pid}.log")
+    out(f"mismatching values: {len(mismatches)}")
     for m in mismatches[:50]:
-        print("  seed=%s traffic=%s policy=%s %s: reference=%s mine=%s" % m)
-    return 1 if mismatches or checked == 0 else 0
+        out("  seed=%s traffic=%s policy=%s %s: reference=%s mine=%s" % m)
+    ok = checked > 0 and not (missing or unexpected or mismatches)
+    out("RESULT: " + ("PASS" if ok else "FAIL"))
+    return 0 if ok else 1
 
 
 def main(argv=None):
@@ -188,12 +236,18 @@ def main(argv=None):
     ap.add_argument("--reference", help="CSV to compare with in --batch mode")
     ap.add_argument("--duration", type=float, default=60.0)
     ap.add_argument("--deadline", type=float, default=1.0)
+    ap.add_argument("--seeds", type=int, nargs="+",
+                    help="limit --batch scope to these seeds (e.g. 42 43)")
+    ap.add_argument("--traffic", nargs="+", choices=["low", "high", "bursty"],
+                    help="limit --batch scope to these traffic scenarios")
     a = ap.parse_args(argv)
 
     if a.batch:
         if not a.reference:
             ap.error("--batch needs --reference")
-        return compare_batch(a.batch, a.reference, a.duration, a.deadline)
+        return compare_batch(a.batch, a.reference, a.duration, a.deadline,
+                             seeds=set(a.seeds) if a.seeds else None,
+                             traffics=set(a.traffic) if a.traffic else None)
     if not a.log:
         ap.error("give a LOG file or --batch")
     with open(a.log) as fh:

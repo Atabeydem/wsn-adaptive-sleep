@@ -89,7 +89,7 @@ different order. The Python results are reproducible.
 
 ## 2. Tests (`tests/`, pytest)
 
-Run with `python -m pytest tests -q`. Current result: **1,267 passed**.
+Run with `python -m pytest tests -q`. Current result: **1,295 passed**.
 
 | File | What it checks |
 |---|---|
@@ -97,7 +97,8 @@ Run with `python -m pytest tests -q`. Current result: **1,267 passed**.
 | `test_config.py` | Slot capacity is 3; packet airtime 1.92 ms; capacity formula for other slot lengths and packet sizes; capacity never below 1. |
 | `test_traffic.py` | Same seed gives the same arrivals; every node gets its own trace; arrivals do not depend on the policy; arrival times pinned to the generator that reproduced `results.csv`; Poisson rates within 2% of 0.2 and 4 pkt/s; bursty long-run rate; bursty traffic is burstier than Poisson. |
 | `test_accounting.py` | generated = delivered + dropped + pending for every policy; ratio columns match counts; overflow with a small queue; packets beyond slot capacity wait; warm-up packets not counted; always-on equals fixed k=1 delay; frame-count quirk. |
-| `test_tossim_log_check.py` | The TOSSIM log parser on a hand-written log with known answers, plus the deadline boundaries (eligible at exactly the horizon, on time at exactly the deadline), nearest-rank P95 and exact time parsing. |
+| `test_tossim_log_check.py` | The TOSSIM log parser on a hand-written log with known answers, plus the deadline boundaries (eligible only when the deadline is strictly before the horizon, as in the original; on time at exactly the deadline), nearest-rank P95 and exact time parsing. |
+| `test_tossim_batch_check.py` | `--batch` mode: a missing log, a whole missing seed folder or a log without a reference row fails the check; scope by seed and traffic; policy-name aliases and sweep rows; absolute tolerances (99.996 % does not pass for a published 100 %). |
 | `test_published_tossim_csv.py` | Published TOSSIM CSVs: energy follows `60·ON + 0.06·OFF + 0.1·starts` in all 240 rows; ON + OFF covers each sensor from boot to 60 s; delivery, duty-cycle and deadline-miss columns agree with their counts in all 480 rows. |
 
 Policy-rule tests (queue thresholds, deadline cap, timer behaviour) are
@@ -105,14 +106,15 @@ Bartu's task B1 and are not duplicated here.
 
 ### How strong are the tests? (mutation check)
 
-To check that the tests would actually catch mistakes, I planted 17
-small errors one at a time in a throwaway clone (wrong currents, ACK not
+To check that the tests would actually catch mistakes, I planted 21
+small errors one at a time in a throwaway copy (wrong currents, ACK not
 charged, overflow not counted, slot capacity +1, warm-up ignored, traffic
 seeding changed, and parser errors such as counting duplicate RX, including
-the sink's radio, off-by-one P95 and strict instead of inclusive deadline
-boundaries). The suite fails for **17 of 17**. The first round found two
-gaps (traffic seeding and the P95/deadline boundaries); the tests above
-were added to close them.
+the sink's radio, off-by-one P95, the wrong deadline boundaries, ignoring
+missing or unexpected logs, and a value-scaled or too loose tolerance).
+The suite fails for **21 of 21**. Earlier rounds found gaps (traffic
+seeding, P95 and boundaries, then the three PR #3 review points); the
+tests above were added to close them.
 
 ---
 
@@ -150,14 +152,26 @@ the published data in every run and every checked column:
 
 | Reference | Runs | Columns | Mismatches |
 |---|---:|---|---:|
-| `results_smoke/experiments.csv` (my smoke run) | 24 | generated, delivered, overflow, PDR, mean/P95 latency, violation, on-time, radio ON/OFF time, wake-ups, energy | 0 |
+| `results_smoke/experiments.csv` (my smoke run) | 24 | generated, delivered, overflow, PDR, mean/P95 latency, violation, on-time, radio ON/OFF time, duty cycle, wake-ups, energy | 0 |
 | `published_results/experiments.csv` | 240 | same as above | 0 |
 | `published_results/combined_480_with_deadline.csv` | 240 | eligible packets, eligible on time, eligible missed, deadline miss rate, plus the shared packet, latency, wake-up and energy columns | 0 |
 
 So the published PDR, latency, energy and eligible-packet deadline miss
 rate can be recomputed from the raw logs by an independent implementation.
-My boundary choice (a packet is eligible when `generation + deadline <=
-horizon`) gives the same counts as the original.
+Each check also confirms that no expected log is missing.
+
+### Changes after review (PR #3)
+
+| Review point | Change | Effect on the results |
+|---|---|---|
+| Missing logs were not detected | `--batch` now builds the expected runs from the reference CSV (four primary policies, optional `--seeds` / `--traffic` scope) and fails on a missing log, a log without a reference row, or an empty folder | none: 240/240 and 24/24 present |
+| Eligibility boundary | now `generation + deadline < horizon`, as in `analyze_all_deadlines.py` (I had used `<=`); on time stays inclusive (`latency <= D`), as in the original | none: no packet has its deadline exactly at the horizon |
+| Tolerance scaled with the value | absolute tolerances: 5e-5 (half a unit in the 4th decimal) for the five rounded columns; 1e-9 for ON/OFF time, duty cycle and deadline miss rate; 1e-6 mJ for energy | none: still 0 mismatches |
+
+With the old version, a deleted log and a 99.996 % PDR against a published
+100.0000 % both passed with exit code 0; both now fail (exit code 1). The
+regression tests are in `test_tossim_batch_check.py` and
+`test_tossim_log_check.py`. The TOSSIM simulations were not re-run.
 
 ---
 
