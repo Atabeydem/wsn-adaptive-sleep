@@ -1,0 +1,617 @@
+% !TeX program = pdflatex
+% !TeX encoding = UTF-8
+% !TeX spellcheck = tr_TR
+% !BIB program = biber
+
+% IEEE conference format (IEEEtran), following the Overleaf
+% "IEEE Conference Template". Turkish version; the English version is in
+% the repository branch report/overleaf-backup-2026-12-21. The previous
+% journal-style class (rmiq-autores.cls) is still in the project but no
+% longer used.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage[backend=biber,style=ieee,natbib=true,isbn=false]{biblatex}
+\addbibresource{references.bib}
+% Turkish names set by hand: babel-turkish made the Overleaf compile hang.
+% Section titles are typed in capitals and table captions use \textup,
+% because the small-caps "i" has no dot (Giriş would print as GIRIŞ).
+\renewcommand{\IEEEkeywordsname}{Anahtar Kelimeler}
+\renewcommand{\abstractname}{Özet}
+\renewcommand{\tablename}{Tablo}
+
+\begin{document}
+
+%-------------------------------------------------------------- Title
+
+\title{Kablosuz Sensör Ağlarında Kuyruk ve Gecikme Duyarlı
+Uyarlanabilir Uyku Zamanlaması}
+
+%-------------------------------------------------------------- Authors
+
+\author{
+\IEEEauthorblockN{Recep Atabey Demir}
+\IEEEauthorblockA{\textit{Bilgisayar Mühendisliği Bölümü}\\
+\textit{İzmir Ekonomi Üniversitesi}\\
+İzmir, Türkiye}
+\and
+\IEEEauthorblockN{Sherzod Esanov}
+\IEEEauthorblockA{\textit{Bilgisayar Mühendisliği Bölümü}\\
+\textit{İzmir Ekonomi Üniversitesi}\\
+İzmir, Türkiye}
+\and
+\IEEEauthorblockN{Bartu Nurgün}
+\IEEEauthorblockA{\textit{Bilgisayar Mühendisliği Bölümü}\\
+\textit{İzmir Ekonomi Üniversitesi}\\
+İzmir, Türkiye}
+}
+
+\maketitle
+
+%-------------------------------------------------------------- Abstract
+
+% Responsible: Atabey
+
+\begin{abstract}
+Kablosuz sensör ağlarında görev döngüsü (duty cycling) enerji tasarrufu
+sağlar; ancak çok uzun uyuyan bir düğümün paketleri gecikme sınırlarını
+kaçırır. Bu çalışmada, bir sonraki uyanma zamanını hem kuyruk uzunluğuna
+hem de kuyruktaki en eski paketin yaşına göre belirleyen ve uyku sırasında
+paket geldiğinde uyanmayı öne çeken Kuyruk ve Gecikme Duyarlı (QDA) bir uyku
+zamanlama kuralı incelenmiştir. QDA; sürekli açık, sabit aralıklı ve kuyruk
+tabanlı politikalarla, zaman dilimli bir Python modelinde ve ortak bir
+radyo kanalı kullanan bir TinyOS/TOSSIM uygulamasında düşük, yüksek ve
+patlamalı trafik altında karşılaştırılmıştır. Python modelinde QDA hiçbir
+senaryoda uygun paketlerde gecikme sınırı aşımına yol açmazken yalnızca
+kuyruğa dayalı zamanlama düşük trafikte gecikme sınırlarının \%37.96'sını
+kaçırmaktadır; 2\,s gecikme sınırında QDA en fazla \%2.78 daha çok güç
+harcar. TOSSIM'de varışla tetiklenen yeniden zamanlama ve toplu gönderim
+ekleyen geliştirilmiş uygulama (V2), düşük trafikte gecikme sınırı aşım
+oranını \%72.47 düzeyinden \%0.05 düzeyine indirmiş, yüksek ve patlamalı
+trafikte ise ilk sürümün enerjisini neredeyse yarıya düşürmüştür. Buna
+karşın patlamalı trafikte kısa bir sabit uyku, yaklaşık iki kat enerjiyle
+daha güvenilir kalmaktadır. Python ve TOSSIM V1 sonuçları bağımsız olarak
+yeniden üretilmiştir.
+\end{abstract}
+
+\begin{IEEEkeywords}
+kablosuz sensör ağları, uyarlanabilir uyku zamanlaması, görev döngüsü,
+enerji verimliliği, TinyOS/TOSSIM
+\end{IEEEkeywords}
+
+%==============================================================
+% 1. INTRODUCTION
+% Responsible: Atabey
+%==============================================================
+
+\section{GİRİŞ}
+\label{sec:intro}
+
+Kablosuz sensör ağları (KSA) çevresel izleme, tarım, endüstriyel otomasyon
+ve diğer Nesnelerin İnterneti uygulamalarında kullanılır. Sensör
+düğümlerinin çoğu pille çalışır ve en çok enerji tüketen bileşen genellikle
+radyodur; bu nedenle radyo, mümkün olan her durumda kapatılır. Görev
+döngüsünde bir düğüm etkin ve uyku dönemleri arasında
+geçiş yapar~\citep{ye2002smac, vandam2003tmac}. Uyku sırasında üretilen
+paketler düğümün kuyruğunda bekler; uyku uzadıkça enerji tasarrufu artar,
+fakat gecikme de büyür.
+
+Sabit bir uyku aralığı yalnızca tek bir trafik düzeyine uygundur. Yoğun
+trafikte uzun bir aralık, kuyruk taşana ya da paketler gecikme sınırını
+aşana kadar kuyruğun büyümesine yol açar. Düşük trafikte ise kısa bir
+aralık, gönderilecek paket olmadığı hâlde yapılan uyanmalarla enerjiyi boşa
+harcar. Kuyruğa dayalı uyarlama, paketler biriktikçe aralığı kısaltır; ne
+var ki kaç paketin beklediğine bakar, paketlerin ne kadar süredir
+beklediğini hesaba katmaz. Başka paketin bulunmadığı bir kuyruktaki tek bir
+paket gecikme sınırına yaklaşmış olabilir ve kuyruğa dayalı bir kural bu
+paket için de uzun bir uyku seçer.
+
+Bu çalışmada, bir sonraki uyanmayı seçerken hem kuyruk uzunluğunu hem de
+kuyruktaki en eski paketin yaşını kullanan Kuyruk ve Gecikme Duyarlı (QDA)
+bir uyku zamanlama kuralı incelenmiştir. QDA, iki simülasyon modelinde
+sürekli açık, sabit aralıklı ve kuyruk tabanlı politikalarla
+karşılaştırılmıştır. Çalışmanın katkıları şunlardır:
+\begin{itemize}
+\item zaman dilimli bir Python modeli için bir QDA kuralı ve kuyruk
+  kuralını, paket yaşı sınırını ve varışla tetiklenen yeniden zamanlamayı
+  birer birer kaldıran bir ablasyon analizi;
+\item ortak radyo kanalı kullanan bir TinyOS/TOSSIM uygulaması ve ilk
+  sürümün (V1) iki kısıtını gidermek için varışla tetiklenen yeniden
+  zamanlama ile toplu gönderim ekleyen geliştirilmiş sürüm (V2);
+\item düşük, yüksek ve patlamalı trafik altında enerji, paket teslimi,
+  gecikme ve gecikme sınırı aşımlarının değerlendirilmesi;
+\item Python ve TOSSIM V1 sonuçlarının bağımsız olarak yeniden üretilmesi.
+\end{itemize}
+İki model, kanal ve trafik konusunda farklı varsayımlara dayandığından
+sonuçları ayrı ayrı yorumlanmış, yalnızca eğilimleri karşılaştırılmıştır.
+
+%==============================================================
+% 2. RELATED WORK
+% Responsible: Bartu
+%==============================================================
+
+\input{sec2_related_work}
+
+%==============================================================
+% 3. SYSTEM MODEL AND PROPOSED METHOD
+% Responsible: Atabey
+%==============================================================
+
+\section{SİSTEM MODELİ VE ÖNERİLEN YÖNTEM}
+\label{sec:proposed_method}
+
+\subsection{Ağ ve Kuyruk Modeli}
+
+Ağ tek sekmelidir: $N$ sensör düğümü paketlerini her zaman uyanık olan tek
+bir toplayıcı düğüme (sink) gönderir. Her sensör paketlerini $Q$
+kapasiteli, ilk giren ilk çıkar (FIFO) türünde bir kuyrukta tutar; dolayısıyla
+kuyruk uzunluğu $0 \leq q_i(t) \leq Q$ koşulunu sağlar ve dolu kuyruğa
+gelen paket düşürülür. Her paketin uygulama tarafından belirlenen bir
+gecikme sınırı $D$ vardır. Geciken paketler kuyruktan çıkarılmaz; bir
+paketin gecikme sınırını karşılayıp karşılamadığı teslim zamanından
+belirlenir. $A_i(t)$, $i$ düğümünün kuyruğundaki en eski paketin yaşını
+gösterir. Sensör radyoları, zamanlama politikasına göre etkin ve uyku
+durumları arasında geçiş yapar.
+
+\subsection{Python Modeli ve Zamanlama Politikaları}
+\label{sec:python_policies}
+
+Python simülatörü zaman bölmeli çoklu erişim (TDMA) kullanır. $N$
+sensörün her biri, $T = N t_s$ uzunluğundaki bir çerçevede $t_s$
+uzunluğunda bir zaman dilimine sahiptir ve yalnızca bu dilimde gönderim
+yapar; bu sayede çarpışma oluşmaz. Her $k$ çerçevede bir uyanan düğümün
+uyanma aralığı $kT$ olur.
+
+\emph{Always-on} her çerçevede kendi dilimini kullanır, \emph{Fixed sleep}
+ise sabit bir $k$ için her $k$ çerçevede bir uyanır. \emph{Queue-only},
+$k$ değerini kuyruğa göre uyarlar. $q_b$ ve $q_a$ bir gönderim fırsatından
+önceki ve sonraki kuyruk uzunlukları, $q_{\mathrm{th}}$ ise kuyruk eşiği
+olmak üzere bir sonraki aralık
+\begin{equation}
+k'=
+\begin{cases}
+\max(k_{\min},\lfloor k/2\rfloor), & q_a>0 \lor q_b\geq q_{\mathrm{th}},\\
+\min(k_{\max},2k), & q_b=0,\\
+k, & \text{aksi hâlde}
+\end{cases}
+\label{eq:queue_adaptation}
+\end{equation}
+biçiminde hesaplanır. Kuyrukta paket kaldıkça ya da kuyruk eşiğe
+ulaştığında aralık yarıya iner, düğüm boş bir kuyrukla uyandığında ise iki
+katına çıkar. Uyku sırasında gelen paketler kuyruğu $q_{\mathrm{th}}$
+düzeyine getirirse uyanma bir sonraki dilime alınır. \emph{Fair
+Queue-only}, en uzun aralığı gecikme sınırıyla kısıtlanmış Queue-only
+politikasıdır:
+\begin{equation}
+k_{\max}^{\mathrm{fair}} = \max\{2^m \mid 2^m T \leq D,\ m \in \mathbb{N}_0\}.
+\label{eq:fair_queue}
+\end{equation}
+Bu politika, aralığı tek başına sınırlamanın ne kazandırdığını ölçmek için
+eklenmiştir.
+
+\emph{QDA}, kuyruk kuralını korur ve buna en eski paketin yaşından türetilen
+bir sınır ekler. $a_i$ kuyruğun başındaki paketin üretim zamanı, $o_i$
+$i$ düğümünün dilim kayması ve $0 < \alpha \leq 1$ bir paketin
+bekleyebileceği gecikme sınırı oranı olmak üzere, bu paketin en fazla
+$\alpha D$ beklemiş olduğu son çerçeve
+\begin{equation}
+F_i^{D} = \left\lfloor \frac{a_i+\alpha D-o_i}{T} \right\rfloor
+\label{eq:deadline_frame}
+\end{equation}
+olarak bulunur; kuyruk boşsa $F_i^{D} = \infty$ alınır. $f$ çerçevesindeki
+bir uyanmadan sonra bir sonraki uyanma çerçevesi
+\begin{equation}
+F_i^{\mathrm{next}} = \min\left(f+k',\ \max(f+1,F_i^{D})\right)
+\label{eq:qda_next_wake}
+\end{equation}
+olur. Uyku sırasında $f$ çerçevesinde bir paket geldiğinde planlanan
+uyanma
+\begin{equation}
+F_i^{\mathrm{next}} = \min\left(F_i^{Q},\ \max(f,F_i^{D})\right)
+\label{eq:qda_arrival}
+\end{equation}
+olarak yeniden hesaplanır; burada $F_i^{Q}$ kuyruk kuralının verdiği uyanma
+çerçevesidir. Böylece bir varış uyanmayı yalnızca öne alabilir, hiçbir zaman
+erteleyemez. Deneylerde $\alpha = 0.75$ kullanılmıştır; daha küçük bir
+$\alpha$ paketlere daha erken hizmet verir, ancak daha çok uyanma gerektirir.
+
+\subsection{TinyOS/TOSSIM Uygulaması}
+\label{sec:tossim_impl}
+
+TinyOS politikaları nesC~\citep{gay2003nesc} ile yazılmış ve
+TOSSIM~\citep{levis2003tossim} üzerinde çalıştırılmıştır. Burada tüm
+sensörler tek bir radyo kanalını paylaşır ve teslim, kanal koşullarına da
+bağlıdır. Paket üretimi ile radyo ayrı zamanlayıcılarla yönetildiğinden
+radyo kapalıyken de paket üretimi sürer. Her paket düğüm kimliğini ve bir
+sıra numarasını taşır; hem üretim hem de alım kayda geçirilir.
+Queue-aware politikası, kuyruk uzunluğu $q$ değerine bağlı bir süre
+(saniye cinsinden) uyur:
+\begin{equation}
+S_Q(q)=
+\begin{cases}
+2.000, & q\leq1,\\
+0.500, & q=2,\\
+0.125, & q\geq3.
+\end{cases}
+\label{eq:tossim_queue_sleep}
+\end{equation}
+QDA V1 ayrıca en eski paketin yaşını da kullanır. $S_{\min}$ en kısa uyku
+süresi, $T_a$ radyonun açılmasından ilk gönderim fırsatına kadar geçen süre
+ve $T_g$ bir güvenlik payı olmak üzere kalan gecikme bütçesi
+$R_D = D - A_i(t) - T_a - T_g$ olur ve kuyruğu boş olmayan bir düğüm
+\begin{equation}
+S_{\mathrm{V1}} = \max\left(S_{\min},\ \min(S_Q(q),R_D)\right)
+\label{eq:tossim_v1_sleep}
+\end{equation}
+süresince uyur. Deneylerde $S_{\min} = T_a = 0.125$\,s ve
+$T_g = 0.0625$\,s seçilmiştir.
+
+V1'in iki kısıtı vardır. Uyku süresi yalnızca radyo kapatılırken
+hesaplandığı için uyku sırasında üretilen bir paket uyanmayı öne
+çekemez; ayrıca her uyanmada tek paket gönderilir. QDA V2 her iki kısıtı
+da gidermektedir. Uyku sırasında $t$ anında kuyruğa bir paket eklendiğinde
+ve planlanan uyanma $w$ olduğunda düğüm
+\begin{equation}
+R_{\mathrm{new}} = \max\left(\delta,\ D-A_i(t)-T_a-T_g\right)
+\label{eq:rescheduling_budget}
+\end{equation}
+değerini hesaplar. Burada $\delta = 1/1024$\,s bir TinyOS zamanlayıcı
+adımıdır. $R_{\mathrm{new}} < w - t$ ise uyanma $t + R_{\mathrm{new}}$
+anına alınır; uyanma hiçbir zaman ertelenmez. Tamamlanan her gönderimden
+sonra, $q_i(t) > 0$ olduğu ve o uyanmada $B_{\max} = 3$ paketten azı
+gönderildiği sürece düğüm sıradaki paketi gönderir. V2 deneylerinde tüm
+politikalar bu toplu gönderim sınırını kullanır, ancak varışta yeniden
+zamanlamayı yalnızca QDA yapar. İki ablasyon çeşidi bu mekanizmaları
+birbirinden ayırır: \emph{Arrival-only} (yeniden zamanlama var, uyanma
+başına tek paket) ve \emph{Batch-only} (yeniden zamanlama yok, en fazla üç
+paket). Uygulamada uçtan uca onay ve yeniden gönderim bulunmadığından,
+yerel gönderim tamamlandıktan sonra da paket kaybolabilir.
+
+%==============================================================
+% 4. EXPERIMENTAL METHODOLOGY
+% Responsible: Sherzod
+%==============================================================
+
+\section{DENEYSEL YÖNTEM}
+\label{sec:methodology}
+
+Her iki modelde de 20 sensör ve Tablo~\ref{tab:setup}'deki üç trafik
+senaryosu kullanılmıştır. Modeller trafik, kanal erişimi, hizmet
+kapasitesi, enerji hesabı ve gecikme sınırı bakımından farklı olduğu için
+sonuçları ayrı ayrı verilmiştir (Bölüm~\ref{sec:python_results}
+ve~\ref{sec:tossim_results}) ve hiçbir zaman sayısal olarak
+karşılaştırılmamıştır.
+
+\subsection{Simülasyon Yapılandırması}
+\label{sec:config}
+
+Python modelinde bir dilim 10\,ms, bir çerçeve ise $T = 200$\,ms
+sürer. Uyanan düğüm 1\,ms koruma süresi boyunca dinler, ardından her
+birinin arkasından 0.5\,ms onay dönüş süresi gelen en fazla $B$ paket
+gönderir. 250\,kbit/s hızda~\citep{ieee802154} 60 baytlık bir paketin
+gönderimi 1.92\,ms sürdüğünden
+\begin{equation}
+B = \left\lfloor \frac{t_{\mathrm{slot}} - t_{\mathrm{guard}}}
+                       {t_{\mathrm{pkt}} + t_{\mathrm{ACK}}} \right\rfloor
+  = \left\lfloor \frac{10 - 1}{1.92 + 0.5} \right\rfloor = 3
+\label{eq:batch}
+\end{equation}
+elde edilir. Bu modelde gönderimler hiçbir zaman başarısız olmaz.
+Çalıştırmalar 1{,}800\,s sürer ve ilk 60\,s istatistiklere katılmaz.
+Varışlar yalnızca tohuma, senaryoya ve düğüme bağlı olduğundan, belirli
+bir çalıştırmada her politika aynı paketlerle karşılaşır.
+
+TOSSIM uygulaması MICAz platformu için derlenmiştir. Düğüm~0 toplayıcı
+düğümdür ve hiç uyumaz. Bağlantı kazancı her sensör ile toplayıcı arasında
+$-45$\,dB, sensörler arasında $-55$\,dB'dir; gürültü modeli 200 ölçümlük
+bir izden oluşturulmuştur. Çalıştırmalar 60\,s sürer. Paketleri periyodik
+zamanlayıcılar üretir ve tüm politikalar ile tohumlar aynı nominal trafiği
+paylaşır. Toplu çalıştırma betikleri bunu, her politikanın kaydını aynı
+senaryo ve tohumla yapılan Always-on çalıştırmasıyla karşılaştırarak
+denetler: paket kimlikleri aynı olmalı ve her üretim zamanı referanstan en
+fazla bir 1/1024\,s zamanlayıcı adımı (976{,}563\,ns) sapmalıdır. Bir paket,
+ancak toplayıcı düğüm onu kaydettiğinde teslim edilmiş sayılır.
+
+\begin{table*}[t]
+\centering
+\small
+\caption{\textup{İki modelin yapılandırması.}}
+\label{tab:setup}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}@{}}
+\toprule
+Ayar & Python (TDMA) & TinyOS/TOSSIM \\
+\midrule
+Kanal erişimi & 200\,ms'lik çerçevede kendi 10\,ms'lik dilimi & Ortak radyo kanalı (MICAz) \\
+Uyanma başına paket & En fazla 3 & V1: 1; V2: en fazla 3 \\
+Süre / ısınma & 1{,}800\,s / 60\,s & 60\,s / yok \\
+Varsayılan $D$ / $Q$ & 2\,s / 30 paket & 1\,s / 4 paket \\
+Düşük / yüksek trafik & Poisson, sensör başına 0.2 / 4\,paket/s & Periyodik, sensör başına 0.5 / 2\,paket/s \\
+Patlamalı trafik & ON/OFF: 10\,paket/s (ort. 2\,s), 0.1\,paket/s (ort. 18\,s) & 5\,s döngü: 2\,s boyunca 8\,paket/s, ardından 1\,paket/s \\
+Sabit uyku & 1, 2, 4, 8, 16 çerçeve & 125--2{,}000\,ms \\
+Uyarlanabilir politikalar & $k \in [1, 16]$ çerçeve, $q_{\mathrm{th}} = 6$; Fair: $k_{\max} = 8$; $\alpha = 0.75$ & Denklem~\eqref{eq:tossim_queue_sleep}; etkin dönem 125\,ms \\
+Tohumlar & Yapılandırma başına 20 & 20 (42--61) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Deneyler}
+\label{sec:design}
+
+Python ana taramasında 9 politika, 3 senaryo ve 20 tohumla 540 çalıştırma
+yapılmıştır. Bunu bir gecikme sınırı ve $\alpha$ taraması
+($D \in \{1, 2, 4\}$\,s, $\alpha \in \{0.5, 0.75, 0.9\}$, 10 tohum, 450
+çalıştırma) ile ablasyonu, toplu gönderim boyutunu, kuyruk eşiğini ve
+kuyruk kapasitesini kapsayan bir politika analizi (3{,}000 çalıştırma)
+izlemiştir. TOSSIM'de V1, 4 politika ve 4 ek sabit aralıkla (480
+çalıştırma) ve gecikme sınırı (0.5--3\,s) ile kuyruk kapasitesi (2--16)
+taramalarıyla (540 çalıştırma) çalıştırılmıştır; V2 ise 8 politika (480
+çalıştırma) ve iki ablasyon çeşidiyle (120 çalıştırma) çalıştırılmıştır.
+Tüm politikalar aynı tohumları kullandığından karşılaştırmalar tohum tohum
+yapılabilmiştir.
+
+\subsection{Enerji Modeli}
+\label{sec:energy}
+
+Modellerin hiçbiri enerjiyi ölçmez. İkisi de radyo enerjisini her radyo
+durumunda geçen süreden tahmin eder; işlemci ve algılama enerjisi hesaba
+katılmaz. Python modeli yaklaşık CC2420 değerlerini~\citep{cc2420}
+kullanır: 3\,V besleme, gönderimde 17.4\,mA, dinlemede 18.8\,mA, uykuda
+20\,$\mu$A ve 1\,ms uyanma süresi. Enerji her çerçeve için gönderim, dinleme
+(uyanma, koruma ve onay süreleri) ve uykuda geçen sürelerden toplanır ve
+düğüm başına ortalama radyo gücü olarak verilir. Boş bir uyanma
+0.1247\,mJ tutar; bu, uykuda geçen bir çerçevenin (0.012\,mJ) yaklaşık on
+katıdır ve uyarlanabilir politikaların enerjisi uyanma sayısıyla birlikte
+artar. TOSSIM'in kendi enerji modeli yoktur. Enerji, kaydedilen radyo
+olaylarından 20 sensörün toplamı olarak hesaplanır:
+\begin{equation}
+E_{\mathrm{TOSSIM}}\,[\mathrm{mJ}] = \sum_{i=1}^{20} \bigl(
+  60\, t^{(i)}_{\mathrm{ON}} + 0.06\, t^{(i)}_{\mathrm{OFF}}
+  + 0.1\, n^{(i)}_{\mathrm{start}} \bigr).
+\label{eq:etossim}
+\end{equation}
+Süreler saniye cinsindendir: radyo açıkken 60\,mW, kapalıyken 0.06\,mW
+çeker ve her açılış 0.1\,mJ tüketir. Gönderim ve alım gücü eşit kabul
+edilmiştir.
+
+\subsection{Başarım Ölçütleri}
+\label{sec:metrics}
+
+Paket teslim oranı (PDR), teslim edilen paket sayısının üretilen paket
+sayısına oranıdır. Gecikme yalnızca teslim edilen paketler için, üretimden
+teslime kadar ölçülür. Ana gecikme sınırı ölçütü, uygun paketlere göre
+gecikme sınırı aşım oranıdır:
+\begin{equation}
+\mathrm{DMR} = \frac{\lvert\{\text{uygun, } D \text{ içinde alınmamış}\}\rvert}
+                    {\lvert\{\text{uygun}\}\rvert}.
+\label{eq:dmr}
+\end{equation}
+Bir paket, gecikme sınırı çalıştırmanın bitişi $H$'den önce doluyorsa,
+yani $t_{\mathrm{gen}} + D < H$ ise uygundur; kaybolan, geciken ve hâlâ
+kuyrukta bekleyen uygun paketlerin tümü aşım sayılır. TOSSIM'de
+$H = 60$\,s'dir. Python'da $H = 1{,}799.8$\,s, yani simüle edilen son
+çerçevenin sonudur (Bölüm~\ref{sec:reproducibility}); ayrıca uygun bir
+paketin ısınma süresinden sonra üretilmiş ve düğümünün dilimlerinden
+birinde işlenmiş olması gerekir (dolu kuyruk nedeniyle düşürülen paketler
+de dahil). Enerji, Python'da düğüm başına ortalama radyo gücü, TOSSIM'de
+ise toplam sensör radyo enerjisidir. Sonuçlar tohumlar üzerinden
+ortalamadır. Politikalar, çoklu karşılaştırma için düzeltilmemiş \%95
+Student-$t$ aralıklarıyla tohum tohum eşleştirilmiş farklar üzerinden
+karşılaştırılmıştır. TOSSIM trafiği deterministik olduğundan bu aralıklar
+yalnızca simülatördeki rastgeleliği yansıtır.
+
+%==============================================================
+% 5. PYTHON SIMULATION RESULTS
+% Responsible: Bartu
+%==============================================================
+
+\input{sec5_python_results}
+
+%==============================================================
+% 6. TINYOS/TOSSIM RESULTS
+% Responsible: Atabey
+%==============================================================
+
+\section{TINYOS/TOSSIM SONUÇLARI}
+\label{sec:tossim_results}
+
+Aksi belirtilmedikçe TOSSIM çalıştırmalarında $D = 1$\,s ve $Q = 4$
+kullanılmıştır ve sonuçlar 20 tohumun ortalamasıdır. Enerji, 20 sensörün
+60\,s boyunca harcadığı toplam radyo enerjisidir. Tablo~\ref{tab:tossim}
+V2 çalıştırmalarını, iki ablasyon çeşidini ve QDA V1'i içermektedir.
+
+\begin{table*}[t]
+\centering
+\small
+\caption{\textup{TOSSIM sonuçları: 20 tohumun ortalaması ($D = 1$\,s, $Q = 4$).
+Always-on, Fixed 250\,ms, Queue-aware, Batch-only ve QDA V2 uyanma başına en
+fazla 3 paket, QDA V1 ve Arrival-only ise tek paket gönderir. $E$: 20
+sensörün toplam radyo enerjisi. İki ablasyon çeşidi için PDR hesaplanmamıştır
+(--).}}
+\label{tab:tossim}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{Düşük trafik} & \multicolumn{3}{c}{Yüksek trafik} & \multicolumn{3}{c}{Patlamalı trafik} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-10}
+Politika & PDR (\%) & DMR (\%) & $E$ (J) & PDR (\%) & DMR (\%) & $E$ (J) & PDR (\%) & DMR (\%) & $E$ (J) \\
+\midrule
+Always-on    & 99.45 & 0.55  & 71.65 & 98.85 & 1.05  & 71.65 & 95.50 & 4.49  & 71.65 \\
+Fixed 250\,ms & 99.40 & 0.60  & 24.45 & 98.65 & 1.01  & 24.90 & 96.59 & 3.40  & 25.57 \\
+Queue-aware  & 97.01 & 54.28 & 4.61  & 69.04 & 97.00 & 5.16  & 36.80 & 93.50 & 5.25 \\
+QDA V1       & 99.72 & 72.47 & 4.84  & 98.29 & 3.42  & 18.86 & 59.09 & 62.12 & 22.05 \\
+Arrival-only & --    & 0.05  & 4.84  & --    & 0.00  & 18.86 & --    & 58.66 & 20.88 \\
+Batch-only   & --    & 54.28 & 4.61  & --    & 78.73 & 7.97  & --    & 76.75 & 8.13 \\
+\textbf{QDA V2} & 99.95 & 0.05 & 4.84 & 99.11 & 0.05 & 10.14 & 62.20 & 37.09 & 12.17 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{İlk Uygulama (V1)}
+
+QDA V1'in en büyük kazancı yüksek trafikte görülür. Bu senaryoda V1
+Queue-aware politikasının DMR değerini \%100 düzeyinden \%3.42 düzeyine
+indirir ve PDR değerini \%96.27 düzeyinden \%98.29 düzeyine çıkarır; bunun
+için 18.69\,J yerine 18.86\,J harcar. Düşük trafikte yalnızca 4.84\,J
+harcar ve paketlerin \%99.72'sini teslim eder, ancak bunların \%72.47'si
+geç ulaşır: boş kuyrukla uzun bir uyku seçmiş olan düğüm, paket geldiğinde
+de bu uykuyu sürdürür. Uyanma başına tek paket gönderildiğinde patlamalı
+trafikte dört paketlik kuyruk taşar ve QDA V1 gecikme sınırlarının
+\%62.12'sini kaçırır. V1 taramaları da aynı kısıtlara işaret eder. Gecikme
+sınırını 1\,s'den 3\,s'ye gevşetmek düşük trafikteki DMR değerini \%72.47
+düzeyinden \%0.34 düzeyine indirir, 0.5\,s'ye daraltmak ise yüksek
+trafikteki DMR değerini \%3.42 düzeyinden \%86.48 düzeyine çıkarır.
+Patlamalı trafikte 16 paketlik bir kuyruk tüm taşmaları ortadan kaldırır ve
+PDR değerini \%94.17'ye yükseltir; DMR ise \%86.00'da kalır.
+
+\subsection{Geliştirilmiş Uygulama (V2)}
+
+Varışta yeniden zamanlama ve toplu gönderim, bu aşımların çoğunu ortadan
+kaldırır (Tablo~\ref{tab:tossim}). Düşük trafikte QDA V2'nin DMR değeri
+aynı enerjiyle \%72.47 düzeyinden \%0.05 düzeyine düşer ve PDR değeri
+\%99.95'e çıkar. Yüksek trafikte birden çok paket artık aynı uyanmayı
+paylaştığından DMR \%0.05'e, enerji ise 18.86\,J'den 10.14\,J'ye iner.
+Patlamalı trafik zor olmayı sürdürür. DMR \%62.12 düzeyinden \%37.09
+düzeyine, enerji 22.05\,J'den 12.17\,J'ye düşer; buna karşın Fixed 250\,ms
+yalnızca \%3.40 aşım yapar ve paketlerin \%96.59'unu teslim eder, ancak
+QDA V2'nin 2.1 katı enerji harcar. Queue-aware gecikme sınırlarının
+\%54.28 ile \%97.00 arasındaki bir bölümünü kaçırır, Always-on ise her
+senaryoda 71.65\,J harcar. Eşleştirilmiş 20 tohum üzerinden V2, V1'e göre
+DMR değerini düşük, yüksek ve patlamalı trafikte sırasıyla 72.41, 3.37 ve
+25.03 yüzde puan, ortalama gecikmeyi ise 0.26 ile 0.42\,s arasında azaltır.
+
+\subsection{V2 Mekanizmalarının Ablasyonu}
+
+Yalnızca varışta yeniden zamanlama kullanıldığında DMR düşük trafikte
+\%0.05'e, yüksek trafikte \%0.00'a iner; yük altındaki enerji ise V1
+düzeyinde kalır. Yalnızca toplu gönderim, yük altındaki enerjiyi yaklaşık
+8\,J'ye düşürür ama gecikme sınırlarının \%54.28 ile \%78.73 arasındaki
+bir bölümünü kaçırır. Yeniden zamanlama yeni paketlere gecikme sınırından
+önce hizmet verir, toplu gönderim ise kuyruğu daha az uyanmayla boşaltır.
+Bu sayede V2, yüksek trafikte yeniden zamanlamanın düşük DMR değerini onun
+enerjisinin \%54'üyle korur (10.14\,J'ye karşı 18.86\,J). Patlamalı
+trafikte DMR'yi \%58.66'nın altına yalnızca iki mekanizmanın birlikte
+kullanımı indirebilmiştir.
+
+%==============================================================
+% 7. REPRODUCIBILITY AND VERIFICATION
+% Responsible: Sherzod
+%==============================================================
+
+\section{TEKRARLANABİLİRLİK VE DOĞRULAMA}
+\label{sec:reproducibility}
+
+Yayımlanmış Python ve TOSSIM V1 sonuçları, analizden önce bağımsız olarak
+yeniden üretilmiş; bu sırada hiçbir simülatör kodu ya da yayımlanmış sonuç
+değiştirilmemiştir. Doğrulama kodu, yeniden üretilen veriler ve sağlama
+toplamları deponun \texttt{reproduction/} ve \texttt{tests/} klasörlerinde
+yer almaktadır.
+
+\subsection{Python Deneyleri}
+
+Kısa doğrulama koşusu (smoke test), ana tarama ile gecikme sınırı ve
+$\alpha$ taraması (27, 540 ve 450 kayıt), \texttt{3a58ab9} referans
+sürümünden Python~3.12.15 ve NumPy~2.5.5 ile yeniden çalıştırılmış ve
+yayımlanmış dosyalarla hücre hücre karşılaştırılmıştır. Tüm paket sayıları
+birebir aynıdır. Farklar yalnızca gecikme istatistiklerinin son
+basamaklarında görülür (göreli olarak en fazla $3.3 \times 10^{-14}$); bu
+da farklı bir NumPy sürümünden beklenen bir durumdur. Tekrarlanan
+çalıştırmalar bayt düzeyinde aynı dosyaları üretir. Özgün çerçeve döngüsü,
+kayan noktalı aritmetikte $\lfloor 1800 / 0.2 \rfloor$ ifadesini 8{,}999
+çerçeve olarak hesaplar ve son 0.2\,s hiç simüle edilmez. Enerji simüle
+edilen süreye bölündüğü için güç değerleri bundan etkilenmez.
+
+\subsection{TOSSIM V1 Deneyleri}
+
+24 kısa doğrulama koşusu ve 240 ana çalıştırma, kayıtlı TinyOS Docker
+imajında (nesC~1.3.6, Python~2.7.9) yinelenmiştir. 33 kaynak ve derleme
+dosyasının tümü kayıtlı SHA-256 özetleriyle eşleşmiş, yeniden üretilen
+sonuç dosyaları da yayımlanmış dosyalarla satır satır örtüşmüştür. Metrik
+tanımlarından ve nesC günlük iletilerinden, özgün betiklere bakılmadan
+yazılan yeni bir Python~3 ayrıştırıcısı, PDR, gecikme, enerji
+(Denklem~\eqref{eq:etossim}) ve uygun paketlere göre DMR dahil tüm
+ölçütleri ham kayıtlardan yeniden hesaplamış ve 240 çalıştırmada hiçbir
+uyuşmazlık bulmamıştır. Trafik denetimi, özgün toplu çalıştırmadaki aynı
+iki karşılaştırmada (tohum 44 ve 46, patlamalı trafik, Queue-aware)
+başarısız olmuştur. Her ikisinde de bir paket, Always-on çalıştırmasına
+göre bir zamanlayıcı adımı artı birkaç nanosaniye geç üretilmiştir
+(976{,}563\,ns toleransa karşı 976{,}571\,ns). 180 karşılaştırmanın
+hiçbirinde eksik ya da fazla paket kimliği bulunmamıştır. TOSSIM içindeki
+nanosaniye kaymalarının nedeni hâlâ bilinmemektedir.
+
+\subsection{Otomatik Testler}
+
+Doğrulama çalışmasıyla 1{,}295 otomatik test eklenmiştir (politika
+regresyon testleriyle birlikte 1{,}304) ve tümü başarıyla geçmektedir.
+Testler paket hesabını, dilim kapasitesini (Denklem~\eqref{eq:batch}) ve
+ısınma süresinin dışlanmasını kapsar; iki enerji modelini elle hesaplanmış
+değerlerle karşılaştırır ve ayrıştırıcıyı yanıtı bilinen, elle yazılmış
+kayıtlar üzerinde çalıştırır. Bir mutasyon testinde~\citep{jia2011mutation}
+kasıtlı olarak eklenen 21 hatanın her biri, aralarında yanlış bir radyo
+akımı ve bir birim kaymış yüzdelik hesabı da olmak üzere, en az bir testin
+başarısız olmasına yol açmıştır. V1 taramaları ve V2 çalıştırmaları yeniden
+üretilmemiştir. Yeniden üretim, iş akışının tekrarlanabilir olduğunu ve
+belirtilen ölçüt tanımlarına uyduğunu göstermektedir; enerji değerleri ise
+model tahmini olarak kalmaktadır.
+
+%==============================================================
+% 8. DISCUSSION
+% Responsible: Bartu
+%==============================================================
+
+\input{sec8_discussion}
+
+%==============================================================
+% 9. CONCLUSIONS AND FUTURE WORK
+% Responsible: Atabey
+%==============================================================
+
+\section{SONUÇLAR}
+\label{sec:conclusions}
+
+QDA, bir sensörün bir sonraki uyanmasını kuyruk uzunluğuna ve kuyruktaki en
+eski paketin yaşına göre belirler. Zaman dilimli Python modelinde QDA
+hiçbir trafik senaryosunda uygun paketlerde gecikme sınırı aşımına yol
+açmamış, yalnızca kuyruğa dayalı zamanlama ise düşük trafikte gecikme
+sınırlarının \%37.96'sını kaçırmıştır. Ablasyon analizi, paket yaşı
+sınırının bu aşımları ancak varışla tetiklenen yeniden zamanlamayla
+birlikte ortadan kaldırdığını göstermiştir. TinyOS/TOSSIM'deki ilk uygulama
+uyku sırasında uyanmayı yeniden zamanlayamıyor ve her uyanmada tek paket
+gönderiyordu. Her iki mekanizmayı ekleyen geliştirilmiş V2 uygulaması,
+gecikme sınırı aşım oranını düşük, yüksek ve patlamalı trafikte sırasıyla
+\%0.05, \%0.05 ve \%37.09 düzeyine indirmiş ve yük altında enerjiyi
+azaltmıştır. Ortak kanal, dört paketlik kuyruk ve patlamalı trafik
+koşullarında ise kısa bir sabit uyku, yaklaşık iki kat enerjiyle yine daha
+güvenilir olmuştur. Bu sonuçlar, uyku kararlarında kuyruk uzunluğunun
+yanında paketlerin gecikme sınırlarının ve bir düğümün uyanma başına
+gönderebileceği paket sayısının da dikkate alınması gerektiğini
+düşündürmektedir.
+
+İleride toplu gönderim sınırının trafiğe göre uyarlanması, uçtan uca onay
+ve yeniden gönderim eklenmesi, gerçekçi trafikle çok sekmeli ve daha büyük
+ağların incelenmesi ve enerjinin gerçek sensör donanımında ölçülmesi
+planlanmaktadır.
+
+%==============================================================
+% DATA AND CODE AVAILABILITY
+%==============================================================
+
+\section*{VERİ VE KOD ERİŞİLEBİLİRLİĞİ}
+
+Kaynak kod, deney sonuçları ve yardımcı analiz betikleri herkese açık
+olarak şu adreste bulunmaktadır:
+
+\url{https://github.com/Atabeydem/wsn-adaptive-sleep}
+
+
+%-------------------------------------------------------------- References
+
+\printbibliography[title={Kaynaklar}]
+
+\end{document}

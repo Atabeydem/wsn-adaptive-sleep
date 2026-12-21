@@ -1,0 +1,49 @@
+% ===========================================================================
+% Section 2 -- Related Work            (author: Bartu Nurgun)
+% Turkish version; the English version is in the repository branch
+% report/overleaf-backup-2026-12-21.
+% ===========================================================================
+\section{İLGİLİ ÇALIŞMALAR}
+\label{sec:related}
+
+Radyo görev döngüsü üzerine yapılan çalışmalar, uyuyan bir alıcıya nasıl
+ulaşılacağını belirleyen ortam erişim denetimi (MAC) protokollerini ve uyku
+sürelerini trafiğe ya da gecikmeye göre uyarlayan zamanlama yöntemlerini
+kapsar. Eşzamanlı MAC protokolleri komşu düğümlerin uykusunu eşgüdümler.
+S-MAC~\citep{ye2002smac} sabit ve periyodik bir dinleme ve uyku çizelgesi
+kullanır; bu nedenle uyku sırasında üretilen paketler bir sonraki dinleme
+dönemini bekler. T-MAC~\citep{vandam2003tmac}, kanalda belirli bir süre
+etkinlik olmadığında etkin dönemi erken bitirir.
+D-MAC~\citep{lu2004dmac} ise uyanma zamanlarını bir veri toplama ağacı
+boyunca kaydırarak paketlerin her sekmede beklemeden aktarılmasını sağlar.
+Eşzamansız protokoller ortak çizelge kullanmaz. B-MAC~\citep{polastre2004bmac}
+protokolünde düğümler kanalı periyodik olarak örnekler ve gönderici,
+örnekleme aralığından uzun bir önsöz (preamble) gönderir.
+X-MAC~\citep{buettner2006xmac} bunun yerine alıcının erken yanıtlayabileceği
+kısa ve adresli önsözler kullanır, RI-MAC~\citep{sun2008rimac} alıcının
+uyanık olduğunu bir işaret (beacon) ile duyurmasına olanak tanır,
+ContikiMAC~\citep{dunkels2011contikimac} ise veri çerçevesinin kendisini
+uyandırma sinyali olarak yineler.
+
+Bu çalışmada toplayıcı düğüme ulaşma biçimi veri olarak kabul edilmiş ve
+bir sensörün bir sonraki gönderim fırsatından önce ne kadar uyuması
+gerektiği sorusu ele alınmıştır; yeni bir MAC protokolü önerilmemektedir.
+Python modelinde her sensör kendi TDMA diliminde gönderim yapar.
+TOSSIM'de~\citep{levis2003tossim} QDA, değiştirilmemiş TinyOS Active Message
+yığını üzerinde çalışır ve yalnızca radyonun ne zaman açılıp kapanacağına
+karar verir.
+
+Birçok çalışma uyku çizelgesini gecikmeye göre uyarlar. \citet{lu2005dess}
+periyodik olarak uyuyan bir ağda uçtan uca gecikmeyi en aza indirmek için
+uyanma dilimleri atar, \citet{merlin2010dutycycle} ise düşük güçte dinleme
+kullanan MAC protokollerinde görev döngüsü denetimini inceler. Kuyruk
+tabanlı yöntemler yerel kuyruğu denetim sinyali olarak kullanır:
+\citet{byun2011queue} görev döngüsünü kuyruk uzunluğuna göre uyarlar,
+QCon~\citep{byun2013qcon} bunu bir geri besleme denetleyicisiyle yapar,
+Dual-QCon~\citep{byun2013dualqcon} ise uçtan uca gecikme gereksinimini
+karşılamak için kuyruk eşiğini de denetler. QDA, kuyruktaki en eski paketin
+yaşını ikinci bir sinyal olarak kullanır ve uyku sırasında paket
+geldiğinde bir sonraki uyanmayı öne çeker. QDA gecikme sınırı garantisi
+vermez: aynı anda birden çok paket kuyrukta bekleyebilir, uyanma başına
+yalnızca sınırlı sayıda pakete hizmet verilir ve TOSSIM'de bir gönderim
+başarısız olabilir.

@@ -1,0 +1,52 @@
+% ===========================================================================
+% Section 8 -- Discussion            (author: Bartu Nurgun)
+% Turkish version; the English version, and the full version with the
+% trade-off figures, Pareto and lifetime tables, are in the repository branch
+% report/overleaf-backup-2026-12-21.
+% ===========================================================================
+\section{TARTIŞMA}
+\label{sec:discussion}
+
+\subsection{İki Modelin Karşılaştırılması}
+
+Temel etkiler iki modelde de aynı yöndedir. Kuyruk tabanlı temel politika,
+kuyruk kısa olduğunda en uzun uykusunu seçer ve ardından gelen paket
+gecikme sınırını aşacak kadar bekler (Python'da Queue-only için \%37.96,
+TOSSIM V2'de Queue-aware için \%54.28 DMR). En eski paketin yaşına konan
+bir sınır, varışın uyanmayı öne çekmesine izin verildiğinde bu sorunu
+giderir. Varışta yeniden zamanlama olmadan QDA, Python'da \%37.51 aşım
+yapar; TOSSIM'de ise yalnızca yeniden zamanlama, V1'in düşük trafikteki DMR
+değerini \%72.47'den \%0.05'e indirir. Her iki modelde de yeniden zamanlama
+olmadan yapılan toplu gönderim çok sayıda aşım bırakır.
+
+Modellerin ayrıştığı durum patlamalı trafiktir. Python'da 30 paketlik
+kuyruk ve ayrılmış dilimlerle QDA uygun paketlerde hiç aşım yapmaz.
+TOSSIM'de ise kuyruk dört paket alır, gecikme sınırı 1\,s'dir, tüm
+sensörler tek kanalı paylaşır ve bir patlama her sensörün hızını
+8\,paket/s'ye çıkarır. Bu koşullarda QDA V2 \%37.09 aşım yapar ve 250\,ms
+sabit uyku, yaklaşık iki kat enerjiyle daha güvenilir olur. Python
+sonuçları, zamanlama kuralının çekişmesiz bir kanalda neler
+başarabileceğini gösterir; TOSSIM sonuçları ise aynı kuralı çekişme ve
+küçük tamponlar altında sınar. QDA'nın maliyeti de farklıdır. Python'da ek
+bir uyanma yaklaşık 2\,ms dinlemeye mal olur ve QDA, $D = 2$\,s'de
+Queue-only'den en fazla \%2.78 daha fazla güç harcar. TOSSIM'de her uyanma
+radyoyu 125\,ms açık tutar; QDA V2 düşük, yüksek ve patlamalı trafikte
+Queue-aware'den sırasıyla \%5.1, \%96.6 ve \%131.9 daha fazla enerji
+harcar, ancak Queue-aware gecikme sınırlarının \%54.28 ile \%97.00
+arasındaki bir bölümünü kaçırır. Varsayılan 27\,kJ'lük bir pil (iki AA
+pil) ile QDA V2'nin yalnızca radyoya göre hesaplanan ömrü düşük, yüksek ve
+patlamalı trafikte 77, 37 ve 31 gün, Always-on için ise 5 gündür.
+
+\subsection{Kısıtlar}
+
+Her iki model de 20 sensörlü, sabit topolojili ve tek sekmelidir.
+Python'da gönderimler hiçbir zaman başarısız olmaz; TOSSIM trafiği
+periyodiktir ve her tohum için aynıdır; V2 ise yalnızca $D = 1$\,s ve
+$Q = 4$ ile değerlendirilmiştir. Enerji radyo durumlarından tahmin
+edilmiş, ölçülmemiştir. TOSSIM modeli gönderim ve alım gücünü ayırmaz ve
+kaybolan paketleri yeniden göndermez. TOSSIM V2'de varışta yeniden
+zamanlamayı yalnızca QDA yaptığından, Queue-aware'e üstünlüğünün bir kısmı
+yeniden zamanlamanın kendisinden kaynaklanıyor olabilir; Python ablasyonu
+bu etkileri birbirinden ayırır, ancak TOSSIM'de karşılık gelen temel
+politika çalıştırılmamıştır. Güven aralıkları yalnızca tohumlar arasındaki
+değişkenliği yansıtır ve çoklu karşılaştırma için düzeltilmemiştir.

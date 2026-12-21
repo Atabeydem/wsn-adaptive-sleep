@@ -1,0 +1,113 @@
+% ===========================================================================
+% Section 5 -- Python Simulation Results     (author: Bartu Nurgun)
+% Turkish version; the English version, and the full version with all sweep
+% tables and figures, are in the repository branch
+% report/overleaf-backup-2026-12-21.
+% ===========================================================================
+\section{PYTHON SİMÜLASYON SONUÇLARI}
+\label{sec:python_results}
+
+Aksi belirtilmedikçe $D = 2$\,s, $Q = 30$, $q_{\mathrm{th}} = 6$ ve
+$B = 3$ alınmıştır. Tablo~\ref{tab:py_main}, ana taramayı ve iki ablasyon
+çeşidini 20 tohumun ortalaması olarak vermektedir. Köşeli parantez içindeki
+değerler, eşleştirilmiş farkların \%95 aralıklarıdır.
+
+\begin{table*}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{\textup{Python sonuçları: 20 tohumun ortalaması ($D = 2$\,s, $Q = 30$,
+$q_{\mathrm{th}} = 6$, $B = 3$). $P$: düğüm başına ortalama radyo gücü;
+Gecikme: teslim edilen paketlerin ortalama gecikmesi; DMR: uygun paketlere
+göre gecikme sınırı aşım oranı (Denklem~\eqref{eq:dmr}). Son iki satır
+ablasyon çeşitleridir; QDA, no resched.: varışta yeniden zamanlama yapmayan
+QDA.}}
+\label{tab:py_main}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{Düşük trafik} & \multicolumn{3}{c}{Yüksek trafik} & \multicolumn{3}{c}{Patlamalı trafik} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-10}
+Politika & $P$ (mW) & Gecikme (s) & DMR (\%) & $P$ (mW) & Gecikme (s) & DMR (\%) & $P$ (mW) & Gecikme (s) & DMR (\%) \\
+\midrule
+Always-on        & 56.40  & 0.103 & 0.000  & 56.37  & 0.107  & 0.000   & 56.39  & 0.141  & 0.000 \\
+Fixed 1 frame    & 0.6492 & 0.103 & 0.000  & 1.1368 & 0.107  & 0.000   & 0.7638 & 0.141  & 0.000 \\
+Fixed 2 frames   & 0.3675 & 0.203 & 0.000  & 0.8552 & 0.247  & 0.000   & 0.4815 & 0.917  & 11.416 \\
+Fixed 4 frames   & 0.2266 & 0.403 & 0.000  & 0.6812 & 5.972  & 96.632  & 0.3293 & 2.972  & 59.669 \\
+Fixed 8 frames   & 0.1562 & 0.804 & 0.036  & 0.3708 & 15.487 & 100.000 & 0.2426 & 6.986  & 83.335 \\
+Fixed 16 frames  & 0.1210 & 1.634 & 38.696 & 0.2156 & 31.505 & 100.000 & 0.1858 & 17.087 & 95.876 \\
+Queue-only       & 0.1212 & 1.615 & 37.958 & 0.8318 & 0.336  & 0.002   & 0.2844 & 0.527  & 4.174 \\
+Fair Queue-only  & 0.1562 & 0.803 & 0.002  & 0.8318 & 0.336  & 0.002   & 0.3134 & 0.404  & 0.071 \\
+\textbf{QDA}     & 0.1246 & 1.070 & 0.000  & 0.8318 & 0.335  & 0.000   & 0.2861 & 0.464  & 0.000 \\
+\midrule
+Age-only         & 0.1245 & 1.070 & 0.000  & 0.7251 & 1.172  & 0.000   & 0.2692 & 1.298  & 0.017 \\
+QDA, no resched. & 0.1212 & 1.608 & 37.515 & 0.8309 & 0.358 & 0.005 & 0.2792 & 1.363 & 23.398 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Ana Tarama}
+
+Always-on düğüm başına yaklaşık 56.4\,mW çeker; bu, uyuyan herhangi bir
+politikanın gücünün kabaca 50 katıdır. Bu politika 0.10 ile 0.14\,s
+arasındaki en düşük gecikme düzeyini belirler. Düşük trafikte (düğüm başına
+0.2\,paket/s) Queue-only eşiğine nadiren ulaşır. Aralığı gecikme sınırından
+uzun olan 16 çerçeveye (3.2\,s) çıkar ve uygun paketlerin \%37.96'sını
+kaçırır. QDA, Queue-only'den \%2.78 daha fazla güçle ([2.75, 2.80]) hiçbir
+aşım yapmaz. Fair Queue-only de neredeyse hiç aşım yapmaz (\%0.002), ancak
+QDA'dan \%25 daha fazla güç harcar. Bu politika paketlere erken hizmet
+verir, QDA ise paketleri gecikme sınırının izin verdiği ölçüde bekletir
+(ortalama gecikme 1.070\,s'ye karşı 0.803\,s). Yüksek trafikte kuyruk
+kuralı belirleyici olur ve Queue-only, Fair Queue-only ile QDA aynı çalışma
+noktasına ulaşır (0.832\,mW, 0.335\,s). QDA, aşım yapmayan en ucuz sabit
+aralık olan Fixed 2 frames'ten \%2.73 daha az güç harcar; daha uzun sabit
+aralıklar ise taşar ve gecikme sınırlarının \%96.6 ile \%100'ünü kaçırır.
+Patlamalı trafikte Queue-only, çoğu patlamalar sırasında olmak üzere
+\%4.17 aşım yapar; QDA ise \%0.58 daha fazla güçle ([0.56, 0.59]) hiç aşım
+yapmaz. Fixed 2 frames \%11.42 aşım yapar ve QDA'dan \%68 daha fazla güç
+harcar; çünkü sabit bir aralık, düğümü uzun OFF dönemlerinde de uyandırır
+ve patlamalar sırasında yine yavaş kalır. Güç ile DMR düzleminde QDA üç
+senaryonun hepsinde Pareto cephesinde yer alır ve cephede DMR'si \%4'ün
+altında olan tek politikadır.
+
+\subsection{Ablasyon}
+
+QDA; kuyruk kuralını, Denklem~\eqref{eq:deadline_frame}'deki paket yaşı
+sınırını ve varışta yeniden zamanlamayı birleştirir. \emph{Age-only} kuyruk
+kuralını kaldırır: boşta kalan bir düğüm en fazla 16 çerçeve uyur ve
+uyanmayı yalnızca yaş sınırı ile varışlar öne çeker. \emph{Varışta yeniden
+zamanlama yapmayan QDA}, uyanma anındaki QDA kuralını korur ancak bir paket
+geldiğinde uyanmayı hiçbir zaman yeniden hesaplamaz; bu, TOSSIM V1'e
+karşılık gelir. Özgün politikalarla genişletilmiş simülatör, ana taramanın
+540 kaydını birebir yeniden üretir. Age-only düşük ve yüksek trafikte hiç
+aşım yapmaz, patlamalı trafikte ise \%0.017 aşım yapar; dolayısıyla QDA'nın
+Queue-only'ye üstünlüğü yaş sınırından gelir. Kuyruk kuralı, yük altında
+ek güç karşılığında daha düşük gecikme sağlar. Yüksek trafikte QDA,
+Age-only'den \%14.71 daha fazla güç harcar ([14.69, 14.72]) ve ortalama
+gecikmeyi 1.172\,s'den 0.335\,s'ye indirir; patlamalı trafikte bu değerler
+\%6.27 ve 0.834\,s'dir. Yalnızca gecikme sınırını önemseyen bir uygulama
+Age-only kullanarak QDA'nın gücünün \%5.9 ile \%12.8'i arasında tasarruf
+sağlayabilir. Varışta yeniden zamanlama olmadan QDA, uygun paketlerin
+\%37.51'ini (düşük) ve \%23.40'ını (patlamalı), $D = 1$\,s'de ise
+\%69.01'ini ve \%52.32'sini kaçırır. Bu durumda boş kuyrukla uykuya geçen
+bir düğüm planlanan uyanmasını korur ve gecikme sınırını ancak uyandığında
+denetler.
+
+\subsection{Duyarlılık}
+
+Gecikme sınırı ve $\alpha$ taramasında (10 tohum, simülatörün özgün aşım
+ölçütü) QDA'nın aşım oranı 27 QDA yapılandırmasının tümünde \%0.040 veya
+altında kalır. Düşük trafikte Queue-only'nin aşım oranı ise $D = 4$\,s'de
+\%0.009 iken $D = 1$\,s'de \%69.35'e çıkar. Daha küçük bir $\alpha$ düğümü
+daha erken uyandırır; düşük trafikte ve $D = 1$\,s'de $\alpha = 0.5$,
+$\alpha = 0.9$'a göre ortalama gecikmeyi 0.686\,s'den 0.372\,s'ye indirir
+ve bunun için \%2.1 daha fazla güç harcar. Toplu gönderimin uyanma başına
+tek paketle sınırlanması, QDA'nın patlamalı trafikteki DMR değerini
+\%50.96'ya, gücünü ise \%19.9 artırır; iki paket ise kaybın büyük bölümünü
+geri kazandırır (\%0.79). Varışta yeniden zamanlama olmadan QDA, $B = 3$'te
+de \%23.40 aşım yapar. QDA'nın DMR değeri her kuyruk eşiği
+$q_{\mathrm{th}} \in \{2, 3, 6, 12, 24\}$ için \%0.0003 veya altında
+kalırken Queue-only'nin patlamalı trafikteki DMR değeri \%2.01'den
+\%39.47'ye çıkar. QDA'da eşik yalnızca gücü ve gecikmeyi etkiler. $Q = 60$
+ve ölçeklenmiş eşik $q_{\mathrm{th}} = Q/5 = 12$ ile Queue-only'nin
+patlamalı trafikteki DMR değeri \%4.17'den \%10.98'e yükselir, QDA ise yine
+hiç aşım yapmaz.
