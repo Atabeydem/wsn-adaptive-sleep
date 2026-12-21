@@ -7,9 +7,9 @@
 \label{sec:python_results}
 
 Unless stated otherwise, $D = 2$\,s, $Q = 30$, $q_{\mathrm{th}} = 6$ and
-$B = 3$. Table~\ref{tab:py_main} gives the main sweep and the two ablation
-variants as means over 20 seeds, and brackets give 95\% intervals of paired
-differences.
+$B = 3$. Table~\ref{tab:py_main} lists the main sweep and the two ablation
+variants as means over 20 seeds. Numbers in brackets are 95\% intervals of
+paired differences.
 
 \begin{table*}[t]
 \centering
@@ -42,27 +42,31 @@ QDA, no resched. & 0.1212 & 1.608 & 37.515 & 0.8309 & 0.358 & 0.005 & 0.2792 & 1
 \end{tabular}
 \end{table*}
 
-\textbf{Main sweep.} Always-on uses about 56.4\,mW per node, about 50 times
-as much as any sleeping policy, and sets the delay floor of 0.10 to 0.14\,s.
-Under low traffic (0.2\,pkt/s per node), Queue-only rarely reaches its
-threshold and lengthens its interval to 16 frames (3.2\,s), which is longer
-than the deadline, so it misses 37.96\% of the eligible packets. QDA has no
-misses for 2.78\% more power than Queue-only ([2.75, 2.80]). Fair Queue-only
-also has almost no misses (0.002\%) but uses 25\% more power than QDA,
-because it serves packets early instead of using the slack that the deadline
-allows (mean delay 0.803 against 1.070\,s). Under high traffic the queue
-rule dominates, and Queue-only, Fair Queue-only and QDA share the same
-operating point (0.832\,mW, 0.335\,s). QDA uses 2.73\% less power than Fixed
-2 frames, the cheapest fixed interval without misses, while the longer fixed
-intervals overflow and miss 96.6\% to 100\% of the deadlines. Under bursty
-traffic Queue-only misses 4.17\%, mostly during bursts, while QDA has no
-misses for 0.58\% more power ([0.56, 0.59]). Fixed 2 frames misses 11.42\%
-and uses 68\% more power than QDA, because a fixed interval wakes the node
-during long OFF periods and is still too slow during bursts. On the plane of
-power against DMR, QDA lies on the Pareto front in all three scenarios and
-is the only front member with a DMR below 4\%.
+\subsection{Main Sweep}
 
-\textbf{Ablation.} QDA combines the queue rule, the packet-age bound of
+Always-on draws about 56.4\,mW per node, roughly 50 times the power of any
+sleeping policy, and sets the delay floor of 0.10 to 0.14\,s. Under low
+traffic (0.2\,pkt/s per node) Queue-only rarely reaches its threshold. Its
+interval grows to 16 frames (3.2\,s), longer than the deadline, and it misses
+37.96\% of the eligible packets. QDA misses none, for 2.78\% more power than
+Queue-only ([2.75, 2.80]). Fair Queue-only also has almost no misses
+(0.002\%) but uses 25\% more power than QDA. It serves packets early, while
+QDA lets them wait as long as the deadline allows (mean delay 0.803 against
+1.070\,s). Under high traffic the queue rule takes over, and Queue-only, Fair
+Queue-only and QDA reach the same operating point (0.832\,mW, 0.335\,s). QDA
+uses 2.73\% less power than Fixed 2 frames, the cheapest fixed interval
+without misses; the longer fixed intervals overflow and miss 96.6\% to
+100\% of the deadlines. Under bursty traffic Queue-only misses 4.17\%,
+mostly during bursts, and QDA misses none for 0.58\% more power ([0.56,
+0.59]). Fixed 2 frames misses 11.42\% and uses 68\% more power than QDA,
+since a fixed interval wakes the node during long OFF periods and is still
+too slow during bursts. In the plane of power against DMR, QDA lies on the
+Pareto front in all three scenarios and is the only front member with a DMR
+below 4\%.
+
+\subsection{Ablation}
+
+QDA combines the queue rule, the packet-age bound of
 Eq.~\eqref{eq:deadline_frame} and arrival rescheduling. \emph{Age-only}
 drops the queue rule: an idle node sleeps the maximum 16 frames, and only
 the age bound and arrivals bring its wake-up forward. \emph{QDA without
@@ -70,30 +74,31 @@ arrival rescheduling} keeps QDA's rule at wake-up but never recomputes the
 wake-up when a packet arrives, which corresponds to TOSSIM V1. With the
 original policies, the extended simulator reproduces the 540 main-sweep
 records exactly. Age-only has no misses under low and high traffic and
-0.017\% under bursty traffic, so the advantage of QDA over Queue-only comes
-from the age bound. The queue rule lowers delay under load at a power cost:
-under high traffic QDA uses 14.71\% more power than Age-only ([14.69,
-14.72]) and cuts the mean delay from 1.172 to 0.335\,s, and under bursty
-traffic the corresponding figures are 6.27\% and 0.834\,s. An application
-that needs only the deadline could therefore use Age-only and save 5.9\% to
-12.8\% of the power of QDA. Arrival rescheduling is essential. Without it
-QDA misses 37.51\% (low) and 23.40\% (bursty) of the eligible packets, and
-69.01\% and 52.32\% at $D = 1$\,s, because a node that has gone to sleep with
-an empty queue keeps its planned wake-up and checks the deadline only then.
+0.017\% under bursty traffic, which places the advantage of QDA over
+Queue-only in the age bound. The queue rule buys lower delay under load with
+extra power. Under high traffic QDA uses 14.71\% more power than Age-only
+([14.69, 14.72]) and cuts the mean delay from 1.172 to 0.335\,s; under
+bursty traffic the figures are 6.27\% and 0.834\,s. An application that
+cares only about the deadline could use Age-only and save 5.9\% to 12.8\% of
+the power of QDA. Without arrival rescheduling, QDA misses 37.51\% (low) and
+23.40\% (bursty) of the eligible packets, and 69.01\% and 52.32\% at
+$D = 1$\,s. A node that went to sleep with an empty queue then keeps its
+planned wake-up and checks the deadline only when it wakes.
 
-\textbf{Sensitivity.} In the deadline and $\alpha$ sweep (10 seeds,
-original miss metric of the simulator), the miss rate of QDA stays at or
-below 0.040\% in all 27 QDA configurations, while that of Queue-only under
-low traffic grows from 0.009\% at $D = 4$\,s to 69.35\% at $D = 1$\,s. A
+\subsection{Sensitivity}
+
+In the deadline and $\alpha$ sweep (10 seeds, original miss metric of the
+simulator), the miss rate of QDA stays at or below 0.040\% in all 27 QDA
+configurations. That of Queue-only under low traffic grows from 0.009\% at
+$D = 4$\,s to 69.35\% at $D = 1$\,s. A
 smaller $\alpha$ wakes the node earlier; at $D = 1$\,s under low traffic,
 $\alpha = 0.5$ lowers the mean delay from 0.686 to 0.372\,s compared with
 $\alpha = 0.9$, for 2.1\% more power. Limiting the batch to one packet per
 wake-up raises the bursty DMR of QDA to 50.96\% and its power by 19.9\%,
-while two packets recover most of the loss (0.79\%). A larger batch does
-not replace arrival rescheduling, whose absence still costs 23.40\% at
-$B = 3$. The DMR of QDA stays at or below 0.0003\% for every queue threshold
+and two packets recover most of the loss (0.79\%). Without arrival
+rescheduling, QDA still misses 23.40\% at $B = 3$. The DMR of QDA stays at or below 0.0003\% for every queue threshold
 $q_{\mathrm{th}} \in \{2, 3, 6, 12, 24\}$, whereas the bursty DMR of
-Queue-only grows from 2.01\% to 39.47\%; in QDA the threshold only trades
-power against delay. With $Q = 60$ and a scaled threshold
+Queue-only grows from 2.01\% to 39.47\%. In QDA the threshold affects only
+power and delay. With $Q = 60$ and a scaled threshold
 $q_{\mathrm{th}} = Q/5 = 12$, the bursty DMR of Queue-only rises from 4.17\%
 to 10.98\%, while QDA still has no misses.

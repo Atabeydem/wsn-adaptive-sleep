@@ -23,11 +23,11 @@ RI-MAC~\citep{sun2008rimac} lets the receiver announce with a beacon that it
 is awake, and ContikiMAC~\citep{dunkels2011contikimac} repeats the data frame
 itself as the wake-up signal.
 
-The question studied here is how long a sensor should sleep before its next
-transmission opportunity when the way of reaching the sink is fixed, so no
-new MAC protocol is proposed. In the Python model each sensor sends in its
-own TDMA slot, and in TOSSIM~\citep{levis2003tossim} QDA runs on top of the
-unmodified TinyOS Active Message stack and only decides when the radio is
+This paper takes the way of reaching the sink as given and asks how long a
+sensor should sleep before its next transmission opportunity; it does not
+propose a new MAC protocol. In the Python model each sensor sends in its own
+TDMA slot. In TOSSIM~\citep{levis2003tossim}, QDA runs on top of the
+unmodified TinyOS Active Message stack and decides only when the radio is
 switched on and off.
 
 Several studies adapt the sleep schedule to delay. \citet{lu2005dess} assign
@@ -37,8 +37,8 @@ low-power-listening MAC protocols. Queue-based methods use the local queue
 as the control signal: \citet{byun2011queue} adapt the duty cycle to the
 queue length, QCon~\citep{byun2013qcon} does so with a feedback controller,
 and Dual-QCon~\citep{byun2013dualqcon} also controls the queue threshold to
-meet an end-to-end delay requirement. QDA adds the age of the oldest queued
+meet an end-to-end delay requirement. QDA uses the age of the oldest queued
 packet as a second signal and brings the next wake-up forward when a packet
-arrives during sleep. It gives no deadline guarantee, because several
-packets can be queued, the number served per wake-up is limited and, in
-TOSSIM, transmissions can fail.
+arrives during sleep. It offers no deadline guarantee: several packets can
+be queued at once, only a limited number are served per wake-up, and in
+TOSSIM a transmission can fail.
