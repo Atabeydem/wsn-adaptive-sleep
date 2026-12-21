@@ -1,0 +1,14 @@
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{Low} & \multicolumn{2}{c}{High} & \multicolumn{2}{c}{Bursty} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Policy & mW & Days & mW & Days & mW & Days \\
+\midrule
+Always-on & 56.3984 & 6 & 56.3677 & 6 & 56.3912 & 6 \\
+Fixed 1 frame & 0.6492 & 481 & 1.1368 & 275 & 0.7638 & 409 \\
+Fixed 2 frames & 0.3675 & 850 & 0.8552 & 365 & 0.4815 & 649 \\
+Queue-only & 0.1212 & 2,579 & 0.8318 & 376 & 0.2844 & 1,099 \\
+Deadline-tuned queue-only & 0.1562 & 2,001 & 0.8318 & 376 & 0.3134 & 997 \\
+\textbf{QDA} & 0.1246 & 2,509 & 0.8318 & 376 & 0.2861 & 1,092 \\
+\bottomrule
+\end{tabular}

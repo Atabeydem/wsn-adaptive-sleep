@@ -1,0 +1,291 @@
+% ===========================================================================
+% Section 5 -- Python Simulation Results     (author: Bartu Nurgun)
+% Needs: booktabs, graphicx, amsmath. All tables and figures are files of the
+% repository folder report_additions/ (upload that folder next to main.tex).
+% Labels used from other sections: eq:batch, eq:dmr, tab:experiments,
+% sec:proposed_method, sec:metrics, sec:tossim_results.
+% ===========================================================================
+\section{Python Simulation Results}
+\label{sec:python_results}
+
+This section reports the Python model: the main sweep of nine policies
+(540 runs), the deadline and $\alpha$ sweep (450 runs) and the policy
+analysis (3,000 runs) of Table~\ref{tab:experiments}. Unless stated otherwise, the deadline is
+$D = 2$~s, the queue capacity $Q = 30$ packets, the queue threshold
+$q_{th} = 6$ packets and the batch size $B = 3$ (Eq.~\eqref{eq:batch}).
+Values are means over 20 seeds, and deadline misses are given as the
+eligible-packet DMR of Eq.~\eqref{eq:dmr}: a DMR of zero means that no
+\emph{eligible} packet missed its deadline in the simulated runs, not that
+deadlines are guaranteed. All policies see the same packet
+arrivals in a given seed, so policies are compared seed by seed. For a
+policy $X$, the relative power difference of QDA in seed $s$ is
+\begin{equation}
+\Delta P_s = 100\,\frac{P_{\mathrm{QDA},s} - P_{X,s}}{P_{X,s}} \;[\%],
+\label{eq:dp}
+\end{equation}
+and differences in DMR and delay are taken in the same way, in percentage
+points (pp) and seconds. Brackets give 95\% Student-$t$ intervals of the
+mean paired difference (Section~\ref{sec:metrics}).
+
+\subsection{Baseline and QDA Performance}
+\label{sec:pybase}
+
+Table~\ref{tab:py_main} lists the results of the main sweep. Always-on
+consumes about 56.4~mW per node in every scenario, two orders of magnitude
+more than any sleeping policy, and sets the delay floor of 0.10--0.14~s.
+
+\textbf{Low traffic.} With 0.2~pkt/s per node, Queue-only rarely reaches
+its threshold and lengthens its interval to 16 frames (3.2~s), which is
+longer than the deadline. It therefore misses 37.96\% of the eligible
+packets, with a mean delay of 1.615~s. QDA's eligible-packet DMR is zero: its
+power is 2.78\%
+higher than Queue-only's ([2.75, 2.80]) and its mean delay is 0.546~s lower.
+The deadline-tuned queue-only policy, whose interval is capped at 8 frames,
+also has a near-zero eligible-packet DMR (0.0022\%) but uses 25.4\% more power
+than QDA (0.1562 vs.\ 0.1246~mW; paired difference of QDA $-20.26\%$,
+[$-20.30$, $-20.22$]). QDA waits longer than the deadline-tuned policy
+(1.070 vs.\ 0.803~s on average) because it lets a packet approach its
+deadline instead of serving it early.
+
+\textbf{High traffic.} Queueing at 4 packets per second per node, queues fill rapidly. As shown, queue-only, deadline-aware queue-only and QDA all exhibit very similar performance – consuming 0.8318mW and achieving mean delays of between 0.335-0.336 seconds. Neither of the queue-only schemes achieves zero DMR (0.0022\%  and 3
+0.0019\% ) but QDA does. Neither fixed 4-frame nor larger frame intervals can sustain such a traffic demand – both experience queue overflows (between 6.40 and 76.56\% of packets) and fail to meet between 96.6 and 100\% of deadlines. As noted earlier, fixed 2-frames also achieves zero eligible-packet DMR. However, QDA consumes 2.73\%  less power than fixed 2-frames ([-2.78,-2.69]).
+
+\textbf{Bursty traffic.} Under ON/OFF traffic Queue-only misses 4.17\% of
+the eligible packets, mostly during bursts, while QDA's eligible-packet DMR
+is zero at a power cost of 0.58\% ([0.56, 0.59]). The deadline-tuned policy misses 0.071\% and
+uses 9.5\% more power than QDA (0.3134 vs.\ 0.2861~mW), although its mean
+delay is lower (0.404 vs.\ 0.464~s). Fixed 2 frames misses 11.42\% and uses
+68\% more power than QDA, because a fixed interval wakes the node even
+during long OFF periods and is still too slow during bursts.
+
+\textbf{Metric.} The eligible-packet DMR and the original Python metric
+(Section~\ref{sec:metrics}) give the same picture. For QDA they agree
+exactly, and for the two queue-only policies they differ by at most
+0.055~pp. The largest difference, 0.61~pp, occurs for Fixed 16 frames under
+bursty traffic, where many packets are still queued at the end of the run.
+
+\begin{table*}[!t]
+\centering
+\small
+\caption{Python main sweep: means over 20 seeds ($D = 2$~s, $Q = 30$,
+$q_{th} = 6$, $B = 3$). Power is the mean radio power per node.
+Miss$_{\mathrm{orig}}$ is the original Python metric and DMR the
+eligible-packet deadline-miss rate of Eq.~\eqref{eq:dmr}.}
+\label{tab:py_main}
+\input{report_additions/paper_py_main.tex}
+\end{table*}
+
+\textbf{Pareto analysis.} To compare all policies at once we use Pareto
+dominance on the two quantities to be minimised. A policy $a$ dominates a
+policy $b$ when
+\begin{equation}
+P_a \le P_b \quad\text{and}\quad \mathrm{DMR}_a \le \mathrm{DMR}_b ,
+\label{eq:pareto}
+\end{equation}
+with at least one of the two inequalities strict, where $P$ and DMR are the
+means of Table~\ref{tab:py_main}. The policies
+that no other policy dominates form the Pareto front
+(Fig.~\ref{fig:py_pareto}). QDA is on the front in all three scenarios, and
+it is the only policy on the front whose DMR is below 4\%. The other front
+members use less power but miss more deadlines: Fixed 16 frames and
+Queue-only under low traffic (at most 2.9\% less power than QDA, 37.96\%
+DMR or more), the long fixed intervals under high traffic (96.6\% DMR or
+more), and the long fixed intervals and Queue-only under bursty traffic
+(Queue-only: 0.6\% less power, 4.17\% DMR). Always-on, the short fixed intervals and the deadline-tuned
+policy also have zero or near-zero eligible-packet DMR, but they are
+dominated by QDA because they consume more power.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{report_additions/paper_py_pareto.pdf}
+\caption{Python: mean radio power per node versus eligible-packet DMR
+(20-seed means, $D = 2$~s). Both axes are logarithmic and 0.01 is added to
+the DMR so that zero values can be drawn. Blue points form the Pareto front
+(Eq.~\eqref{eq:pareto}). AO: Always-on; F$k$: fixed interval of $k$ frames;
+QO: Queue-only; DT: deadline-tuned queue-only. Labels that share a point
+belong to policies with almost identical results.}
+\label{fig:py_pareto}
+\end{figure*}
+
+\textbf{Deadline and $\alpha$.} Table~\ref{tab:py_sens} shows the sweep over
+$D \in \{1, 2, 4\}$~s and the QDA deadline fraction
+$\alpha \in \{0.5, 0.75, 0.9\}$. This sweep uses 10 seeds and reports the
+original Python miss metric. QDA's miss rate stays at or below 0.040\% in
+all 27 QDA configurations. Queue-only does not use the deadline, so its
+misses grow as the deadline tightens: under low traffic from 0.009\% at
+$D = 4$~s to 37.77\% at $D = 2$~s and 69.35\% at $D = 1$~s. A smaller
+$\alpha$ wakes the node earlier, which reduces latency but may increase power
+consumption. Under low traffic with $D = 1$~s, for example, the mean delay is
+0.372~s for $\alpha = 0.5$ and 0.686~s for $\alpha = 0.9$, while power rises
+by 2.1\% (0.1303 vs.\ 0.1276~mW). Under high traffic the power hardly
+changes with $\alpha$ (0.8267 to 0.8320~mW at $D = 1$~s), because the queue
+rule already keeps the interval short. With $D = 4$~s and $\alpha = 0.9$, the bound
+$\alpha D = 3.6$~s is longer than the maximum interval of 3.2~s, and QDA's
+power equals Queue-only's under low and high traffic: the deadline bound then
+has almost no effect.
+
+\begin{table*}[!t]
+\centering
+\small
+\caption{Python deadline and $\alpha$ sweep: means over 10 seeds (seeds
+0--9) of the original miss metric and the power per node.}
+\label{tab:py_sens}
+\input{report_additions/paper_py_sensitivity.tex}
+\end{table*}
+
+\subsection{Scheduling Policy Ablation Analysis}
+\label{sec:ablation}
+
+QDA combines three elements: the queue rule of Queue-only, a deadline bound
+derived from the age of the oldest packet, and rescheduling of the next
+wake-up when a packet arrives during sleep (Section~\ref{sec:proposed_method}).
+With $a_h$ the arrival time of the oldest packet in the queue and $o_i$ the
+slot offset of node $i$, the deadline bound is the last frame in which this
+packet has waited at most $\alpha D$:
+\begin{equation}
+f_D = \left\lfloor \frac{a_h + \alpha D - o_i}{T} \right\rfloor,
+\qquad f_D = \infty \text{ if the queue is empty.}
+\label{eq:fd}
+\end{equation}
+To measure the contribution of each element, two variants were added to the
+simulator, and each is compared with QDA on the same traffic:
+\begin{itemize}
+\item \textbf{Age-only} drops the queue rule. An idle node sleeps the maximum
+interval $k_{\max} = 16$ frames; when packets are queued, the next wake-up
+after a wake-up in frame $f$ is
+\begin{equation}
+f_{\mathrm{next}} = \min\!\big(f + k_{\max},\; \max(f + 1, f_D)\big),
+\label{eq:ageonly}
+\end{equation}
+and an arrival in frame $f$ sets
+$f_{\mathrm{next}} \leftarrow \min\big(f_{\mathrm{next}}, \max(f, f_D)\big)$,
+as in QDA.
+\item \textbf{QDA without arrival rescheduling} keeps QDA's rule at wake-up
+but disables the arrival-triggered rescheduling of the wake-up. Packets that
+arrive during sleep are still generated and queued as usual; only the rule
+that recomputes the next wake-up on an arrival is switched off, so neither the
+queue threshold nor $f_D$ can bring the planned wake-up forward. This
+corresponds to the limitation of the first TOSSIM implementation
+(Section~\ref{sec:tossim_results}).
+\end{itemize}
+With the original policies and default settings, the extended simulator
+reproduces the 540 records of the main sweep exactly.
+Table~\ref{tab:py_ablation} gives the results for $D = 1$~s and $D = 2$~s,
+and Table~\ref{tab:py_paired} the paired differences.
+
+\begin{table*}[!t]
+\centering
+\small
+\caption{Python policy ablation: means over 20 seeds ($Q = 30$,
+$q_{th} = 6$, $B = 3$); power per node and eligible-packet DMR. Table from
+the repository (\texttt{report\_additions/py\_ablation.tex}), where
+``Fair queue-only'' is the deadline-tuned queue-only policy, ``QDA (Joint)''
+is QDA, ``QDA, no arrival hook'' is QDA without arrival rescheduling and
+``(new)'' marks the two variants added for this analysis.}
+\label{tab:py_ablation}
+\input{report_additions/py_ablation.tex}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\small
+\caption{Paired differences, QDA minus the named policy, over 20 matched
+seeds: power (Eq.~\eqref{eq:dp}), DMR and mean delay. Brackets: 95\%
+Student-$t$ intervals, not adjusted for multiple comparisons.}
+\label{tab:py_paired}
+\input{report_additions/paper_py_paired.tex}
+\end{table*}
+
+\textbf{The packet-age bound removes the misses.} Age only does not observe the number of packets in the queue. For both low and high traffic scenarios, with $D=2$~s, and also just 0.017\% for bursty scenarios, the age-eligible packet DMR is zero. As mentioned above, for low traffic, Age only also behaves as QDA – with power differing by just 0.02\% for $D=2$~s and 0.003\% for $D=1$~s. Again, the age-eligible packet DMR is zero for both. Consequently, the advantage of QDA over Queue-only arises solely from the deadline constraint.
+
+\textbf{The queue rule lowers delay under load, at a power cost.} Power and delay for high traffic ($D=2$ s), QDA consumes 14.71\% more power than Age-only ([14.69, 14.72]) and reduces the mean delay by 0.837 seconds (to 0.335 seconds from 1.172 seconds). Both schemes have no packets that can be
+DMR’ed. For bursty traffic the reduction in mean delay is 0.834 seconds
+and power consumed is 6.27\% ([6.24, 6.31]). Conversely, Age-only consumes
+12.8\% and 5.9\% less power than QDA for $D=2$ seconds and 10.4\% and
+5.5\% less for $D=1$ seconds. Further, with the shorter $D=1$ second
+deadline, the queueing scheme also reduces packet misses for bursty
+traffic – QDA incurs 0.0095\% packet misses compared to 0.47\% for Age-only
+(difference $-0.46$ pp, [$-0.52$, $-0.41$]). Consequently, an application which
+only requires knowledge of the deadline (and does not require a reduced
+mean delay) could employ the Age-only scheme to reduce QDA’s radio power
+consumption by around 5.9–12.8\% for both high and bursty traffic at
+$D=2$ seconds.
+
+\textbf{Arrival rescheduling is essential.} Disabling arrival re-scheduling If arrival re-scheduling is disabled then QDA suffers significantly. For $D=2$~s the corresponding DMRs are 37.51\% and 23.40\% for low and
+bursty traffic respectively. For $D=1$~s they are 69.01\% and 52.32\%. As
+mentioned earlier, the 23.40\% figure is achieved using the maximum batch
+size ($B=3$) and therefore three packets are not sufficient to overcome
+the lack of re-scheduling. Further, under bursty traffic QDA performs
+poorly compared to Queue-only (23.40\% versus 4.17\% for $D=2$~s) since
+Queue-only continues to use its arrival-based wake-up trigger. A node which
+has decided to enter a long sleep period with an empty queue will still
+receive and queue any packets which arrive after it has gone to sleep.
+However, its scheduled wake-up time remains unchanged and the deadline
+constraint is only checked at this wake-up – potentially too late.
+
+\subsection{Batch Size, Queue Threshold and Capacity Analysis}
+\label{sec:params}
+
+\textbf{Batch size.} Table~\ref{tab:py_batch} limits the number of packets
+sent per wake-up to $B \in \{1, 2, 3\}$; $B = 3$ is the slot capacity of
+Eq.~\eqref{eq:batch}. Sending one packet per wake-up is costly in both power
+and deadlines. Under bursty traffic QDA's DMR rises to 50.96\%, 4.92\% of the
+packets overflow and power rises by 19.9\% compared with $B = 3$, because the
+node must wake more often to empty its queue. Under high traffic the DMR is
+2.74\% and power is 27.4\% higher. A batch of two packets recovers most of
+the loss (0.79\% DMR under bursty traffic). Under low traffic QDA's eligible-packet
+DMR is zero for every $B$. A larger batch does not
+replace arrival rescheduling: with arrival rescheduling disabled, QDA's bursty
+eligible-packet DMR is still 23.40\% at $B = 3$.
+
+\begin{table*}[!t]
+\centering
+\small
+\caption{Effect of the batch size $B$ ($D = 2$~s; 20 seeds). Power in mW
+per node, eligible-packet DMR in \%. ``QDA, no arrival hook'' is QDA without
+arrival rescheduling and ``QDA (Joint)'' is QDA.}
+\label{tab:py_batch}
+\input{report_additions/py_batch.tex}
+\end{table*}
+
+\textbf{Queue threshold.} Figure~\ref{fig:py_threshold} varies the
+threshold $q_{th} \in \{2, 3, 6, 12, 24\}$. Queue-only is sensitive to it:
+its bursty DMR grows from 2.01\% at $q_{th} = 2$ to 39.47\% at
+$q_{th} = 24$, and its low-traffic DMR stays between 21.72\% and 37.96\%.
+QDA's DMR is at most 0.0003\% for every threshold. In QDA the threshold is
+therefore no longer a reliability parameter; it only trades power against
+delay. Lowering $q_{th}$ from 6 to 2 halves QDA's bursty mean delay (0.464
+to 0.230~s) but raises its power under high traffic by 13.7\% (0.832 to
+0.945~mW). The default $q_{th} = 6$ lies between these extremes.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{report_additions/py_threshold.pdf}
+\caption{Python queue-threshold sweep ($Q = 30$, $D = 2$~s, 20 seeds):
+eligible-packet DMR (top) and power per node (bottom) for Queue-only and QDA
+(``QDA (Joint)'' in the figure legend).}
+\label{fig:py_threshold}
+\end{figure*}
+
+\textbf{Queue capacity and threshold scaling.} Table~\ref{tab:py_capacity}
+varies the queue capacity Q (from 10, 30 and 60) with a static
+threshold of 6, or with a dynamically set threshold of $q_{th} = Q/5$. As mentioned
+above, there are no queue overflows for $Q = 30$ and $Q = 60$ and so these produce
+identical results. For a small queue, queue overflows cause all of QDA’s
+setting $q_{th} = 2$ the node is activated earlier and the miss rate falls to just
+0.038\%. For larger queues, however, using a dynamic threshold adversely
+affects Queue-only. With $Q = 60$ and $q_{th} = 12$, Queue-only’s bursty DMR increases
+from 4.17\% to 10.98\% – whilst QDA continues to have zero eligible packet DMR.
+Hence a static threshold such as $q_{th} = Q/5$ is not a suitable general method
+for implementing a queue-only strategy. In contrast, QDA is unaffected by
+such a scheme.
+
+\begin{table*}[!t]
+\centering
+\small
+\caption{Queue capacity $Q$ with a fixed ($q_{th} = 6$) or scaled
+($q_{th} = Q/5$) threshold ($D = 2$~s, 20 seeds). DMR columns give the
+eligible-packet DMR in \%; ``QDA (Joint)'' is QDA.}
+\label{tab:py_capacity}
+\input{report_additions/py_capacity.tex}
+\end{table*}

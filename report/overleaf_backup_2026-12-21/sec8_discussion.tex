@@ -1,0 +1,282 @@
+% ===========================================================================
+% Section 8 -- Discussion            (author: Bartu Nurgun)
+% Needs: booktabs, graphicx, amsmath. All tables and figures are files of the
+% repository folder report_additions/ (upload that folder next to main.tex).
+% Labels used from other sections: eq:etossim, eq:dmr, tab:setup, tab:params,
+% sec:tossim_results, sec:repro-tossim.
+% ===========================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Interpretation of Python and TOSSIM Findings}
+\label{sec:interp}
+
+The two models differ in channel access, traffic, service capacity,
+deadline, queue capacity and energy accounting (Table~\ref{tab:setup}), so
+their numbers are not compared with each other. What can be compared is
+whether the same mechanism has the same \emph{direction} of effect in both.
+Table~\ref{tab:consistency} lists the main findings with the evidence from
+each model.
+
+\begin{table*}[!t]
+\centering
+\small
+\caption{Direction of the main effects in the two models. Each model is
+read on its own; Python values are for $D = 2$~s and $Q = 30$ unless noted,
+TOSSIM values for $D = 1$~s and $Q = 4$.}
+\label{tab:consistency}
+\begin{tabular}{p{0.24\textwidth}p{0.33\textwidth}p{0.33\textwidth}}
+\toprule
+Finding & Python (Section~\ref{sec:python_results}) & TOSSIM (Section~\ref{sec:tossim_results}) \\
+\midrule
+A deadline bound fixes the low-traffic failure of queue-based sleep &
+QDA 0\% vs.\ Queue-only 37.96\% eligible-packet DMR, for 2.78\% more power &
+QDA V2 0.052\% vs.\ Queue-aware 54.28\% DMR, for 5.1\% more energy \\
+\addlinespace
+Rescheduling on arrival is necessary &
+Without it, QDA misses 37.51\% (low) and 23.40\% (bursty) &
+Arrival rescheduling alone lowers the low-traffic DMR from 72.47\% (V1) to
+0.052\% \\
+\addlinespace
+Batch service does not replace arrival rescheduling &
+QDA without arrival rescheduling still misses 23.40\% (bursty) at $B = 3$ &
+Batch-only misses 54.28\% (low), 78.73\% (high) and 76.75\% (bursty) \\
+\addlinespace
+Bursty traffic is the hardest case &
+QDA has zero eligible-packet DMR, but single-packet service ($B = 1$) raises
+it to 50.96\% &
+QDA V2 misses 37.09\%; Fixed 250~ms misses 3.40\% with 2.1 times the energy \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+The first three findings hold in both models. In both, the queue-based
+baseline chooses its longest sleep when the queue is short, a newly arrived
+packet then waits longer than the deadline, and a bound on the age of the
+oldest packet, applied as soon as the packet arrives, removes this failure.
+The Python ablation (Section~\ref{sec:ablation}) and the TOSSIM V2 ablation
+(Section~\ref{sec:tossim_results}) isolate the same mechanism in two
+different implementations, and both show that the age bound helps only when
+an arrival can bring the wake-up forward.
+
+The models disagree on how hard bursty traffic is. In Python, QDA's eligible-packet DMR is
+zero with a 30-packet queue and dedicated slots in which every
+transmission succeeds. In TOSSIM, the queue holds four packets, the deadline
+is 1~s, all sensors share one radio channel and a burst raises the rate of
+each sensor to 8~pkt/s. QDA V2 then misses 37.09\% of the
+eligible packets, and a short fixed sleep of 250~ms is more reliable at
+roughly twice the energy. The Python model is therefore best read as an
+upper bound on what the scheduling rule can achieve when the channel is not
+the bottleneck, and TOSSIM as a check of the same rule under contention and
+much tighter buffers. The Python results also show that the batch size
+matters most in bursts (Section~\ref{sec:params}). This agrees with TOSSIM,
+where adding batch service to arrival rescheduling lowers the DMR most under
+bursty traffic, from 58.66\% to 37.09\%.
+
+The energy cost of QDA relative to the queue-based baseline also differs.
+In Python it is at most 2.78\% at $D = 2$~s, because a wake-up costs
+only the 1~ms wake-up time, the 1~ms guard time and the transmissions. In
+TOSSIM each wake-up keeps the radio on for an active period of 125~ms
+(Table~\ref{tab:params}), so additional wake-ups are much more expensive:
+QDA V2 uses 5.1\%, 96.6\% and 131.9\% more energy than Queue-aware under low,
+high and bursty traffic. Queue-aware, however, misses 54.28\%, 97.00\% and
+93.50\% of the deadlines in these scenarios, so it is not a usable
+alternative when deadlines matter.
+
+\subsection{Energy--Reliability Trade-off and Estimated Battery Lifetime}
+\label{sec:tradeoff}
+
+\textbf{Energy--delay trade-off.} Figure~\ref{fig:energy_delay} plots the
+mean delay of every policy against its power (Python) or total sensor radio
+energy (TOSSIM V2), and Table~\ref{tab:tossim_summary} lists the key TOSSIM
+results. For the fixed intervals the trade-off is direct: each doubling of
+the interval roughly doubles the mean delay and lowers the energy, although by
+less than half, because the sleep current and the cost of each wake-up
+remain. In Python under
+low traffic, the mean delay grows from 0.103~s (Fixed 1 frame, 0.649~mW) to
+1.634~s (Fixed 16 frames, 0.121~mW). QDA does not minimise delay; it uses the
+slack that the deadline allows. Under low traffic its mean delay is 1.070~s,
+longer than that of the deadline-tuned policy (0.803~s), but below
+$D = 2$~s, and its power is 20\% lower (0.1246 vs.\ 0.1562~mW). Under high
+traffic the queue rule dominates and QDA, Queue-only and the deadline-tuned
+policy share the same operating point (0.335--0.336~s, 0.832~mW).
+
+In TOSSIM, the mean latency of QDA V2 is 0.869, 0.697 and 0.771~s under low,
+high and bursty traffic, below the deadline $D = 1$~s, at 4.84, 10.14 and
+12.17~J. The fixed sleeps of 250 and 500~ms deliver packets faster
+(0.19--0.53~s) but use 14.8--25.6~J, and Always-on reaches 0.06--0.07~s at
+71.65~J. QDA V1 sits above the deadline line under low and bursty traffic
+(1.29 and 1.04~s) and uses more energy than V2 under load. Note that mean
+latency is computed over delivered packets only: Fixed 2000~ms and
+Queue-aware show latencies of about 2~s under high and bursty traffic while
+delivering only 34.6--69.0\% of the packets, so delay must be read together
+with PDR and DMR.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{report_additions/paper_energy_delay.pdf}
+\caption{Energy--delay trade-off. Top: Python, mean delay versus mean radio
+power per node ($D = 2$~s, 20 seeds). Bottom: TOSSIM V2, mean latency of
+delivered packets versus total sensor radio energy ($D = 1$~s, 20 seeds).
+Both axes are logarithmic; the dashed line marks the deadline. AO:
+Always-on; F$k$ / F$t$: fixed interval of $k$ frames or $t$~ms; QO:
+Queue-only; DT: deadline-tuned queue-only; QA: Queue-aware.}
+\label{fig:energy_delay}
+\end{figure*}
+
+\begin{table}[!t]
+\centering
+\small
+\caption{Key TOSSIM results ($D = 1$~s, $Q = 4$, 20 seeds): QDA V1 and V2
+against Fixed 250~ms and Always-on (V2 runs). DMR is the eligible-packet DMR.
+Table from \texttt{report\_additions/summary.tex}.}
+\label{tab:tossim_summary}
+\resizebox{\columnwidth}{!}{\input{report_additions/summary.tex}}
+\end{table}
+
+\textbf{Pareto analysis.} Figure~\ref{fig:ts_pareto} applies the dominance
+rule of Eq.~\eqref{eq:pareto} to the eight TOSSIM V2 policies, with total
+sensor radio energy in place of power, and Table~\ref{tab:pareto} lists the
+fronts of both models (the Python front is shown in
+Fig.~\ref{fig:py_pareto}). QDA V2 lies on the TOSSIM front in all three
+scenarios. Under low traffic it dominates Always-on and all fixed intervals
+from 125 to 1,000~ms, and only Fixed 2000~ms and Queue-aware use less energy
+(4.61 vs.\ 4.84~J), while missing 54.28\% of the eligible packets. Under high
+traffic it dominates Always-on and the fixed intervals from 125 to 500~ms.
+Under bursty traffic it dominates no policy: Fixed 500~ms and Fixed 250~ms
+are also on the front and achieve a lower DMR with more energy. QDA V1 is
+dominated in every scenario, by Fixed 2000~ms, Queue-aware and QDA V2 under
+low traffic and by Fixed 500~ms and QDA V2 under high and bursty traffic.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\textwidth]{report_additions/tossim_pareto.pdf}
+\caption{TOSSIM V2: total sensor radio energy versus eligible-packet DMR
+(20-seed means, $D = 1$~s, $Q = 4$). Both axes are logarithmic and 0.01 is
+added to the DMR so that values near zero can be drawn. Blue points form the
+Pareto front of the eight V2 policies; QDA V1 is shown for reference. Figure
+from \texttt{report\_additions/tossim\_pareto.pdf}.}
+\label{fig:ts_pareto}
+\end{figure*}
+
+\begin{table*}[!t]
+\centering
+\small
+\caption{Pareto fronts (Eq.~\eqref{eq:pareto}) of the two models, ordered by
+increasing power or energy, with eligible-packet DMR. Python: 9 policies,
+$D = 2$~s; TOSSIM: 8 V2 policies, $D = 1$~s.}
+\label{tab:pareto}
+\input{report_additions/paper_pareto_fronts.tex}
+\end{table*}
+
+The fronts make the choice of policy explicit. Under low and high traffic,
+QDA in Python and QDA V2 in TOSSIM have the lowest eligible-packet DMR of
+their model, or share it with other policies, and no policy with an equally
+low DMR uses less energy. Under bursty traffic in a shared channel with small
+buffers, the choice depends on how many misses the application tolerates:
+QDA V2 at 37.09\% DMR, Fixed 500~ms at 31.22\% for 29\% more energy, or Fixed
+250~ms at 3.40\% for 110\% more energy.
+
+\textbf{Theoretical battery lifetime.} To express the energy results in more
+familiar units, we convert the mean radio power of a sensor into a
+theoretical lifetime on an assumed battery of two AA cells in series with a
+capacity of $C_b = 2{,}500$~mAh at $V_b = 3$~V:
+\begin{equation}
+E_b = C_b V_b = 2.5\,\mathrm{Ah} \times 3600\,\tfrac{\mathrm{s}}{\mathrm{h}}
+\times 3\,\mathrm{V} = 27\,\mathrm{kJ},
+\qquad
+L = \frac{E_b}{\bar{P}} .
+\label{eq:lifetime}
+\end{equation}
+For Python, $\bar{P}$ is the mean radio power per node of
+Table~\ref{tab:py_main}. For TOSSIM, it is the total sensor energy of
+Eq.~\eqref{eq:etossim} divided by the total observed time of the 20 sensors,
+\begin{equation}
+\bar{P}_{\mathrm{TOSSIM}} = \frac{E_{\mathrm{TOSSIM}}}
+{\sum_{i=1}^{20} \big(t^{(i)}_{\mathrm{ON}} + t^{(i)}_{\mathrm{OFF}}\big)},
+\label{eq:ptossim}
+\end{equation}
+where the observation of each sensor runs from boot to 60~s (59.71~s on
+average). Equation~\eqref{eq:lifetime} counts the radio only and ignores the
+CPU, sensing, self-discharge and the efficiency of the voltage converter. The
+values in Table~\ref{tab:lifetime} are therefore theoretical upper bounds
+that are useful only for comparing policies within one model.
+
+\begin{table*}[!t]
+\centering
+\small
+\caption{Mean radio power per sensor $\bar{P}$ (mW) and theoretical
+radio-only lifetime $L$ in days (Eq.~\eqref{eq:lifetime}) on 2$\times$AA cells
+(27~kJ). (a) TOSSIM, V2 runs except QDA V1
+(\texttt{report\_additions/lifetime\_tossim.tex}); (b) Python
+(\texttt{report\_additions/paper\_lifetime\_python.tex}).}
+\label{tab:lifetime}
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\textbf{(a) TOSSIM} \\[2pt]
+\resizebox{\linewidth}{!}{\input{report_additions/lifetime_tossim.tex}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\textbf{(b) Python} \\[2pt]
+\resizebox{\linewidth}{!}{\input{report_additions/paper_lifetime_python.tex}}
+\end{minipage}
+\end{table*}
+
+In TOSSIM, Always-on lasts about 5 days. QDA V2 reaches 77 days under low
+traffic and 37 and 31 days under high and bursty traffic, about 1.8 times the
+lifetime of QDA V1 under load (20 and 17 days) and 2.1--2.5 times that of
+Fixed 250~ms (15 days). Under low traffic only Fixed 2000~ms and Queue-aware
+last longer (81 days), and they miss 54.28\% of the eligible packets; under
+high and bursty traffic Fixed 1000~ms also lasts longer (41 days) but misses
+13.29\% and 70.14\%. In Python, Always-on lasts 6 days, while QDA reaches
+2,509 days (6.9 years) under low traffic, 376 days (1.0 year) under high
+traffic and 1,092 days (3.0 years) under bursty traffic. The difference
+between the two models comes from the cost of a wake-up described in
+Section~\ref{sec:interp}: 1~ms of wake-up and 1~ms of guard time in Python
+against a 125~ms active period in TOSSIM. Their absolute values must
+therefore not be compared.
+
+\subsection{Limitations and Threats to Validity}
+\label{sec:limits}
+
+\textbf{Internal validity.} In TOSSIM V2 only QDA reschedules its wake-up on
+arrival; Queue-aware was not given an equivalent rule
+(Section~\ref{sec:tossim_results}). Part of the advantage of QDA V2 may therefore
+come from rescheduling itself rather than from the packet-age bound. The
+Python ablation separates these two elements, but the corresponding TOSSIM
+baseline has not been run. The mechanism proposed for the TOSSIM batch-only
+variant was not confirmed with logs of individual sleep decisions. The
+traffic-validation tolerance of the V1 batch was raised after the original
+run, and the cause of the nanosecond offsets has not been established
+(Section~\ref{sec:repro-tossim}). The Python policy variants are implemented
+in a separate module and are covered by regression tests, and the extended
+simulator reproduces the main sweep exactly (Section~\ref{sec:ablation}).
+
+\textbf{Construct validity.} Neither model measures energy: both use
+representative radio coefficients, and the TOSSIM model does not distinguish
+transmission from reception. The lifetime estimates of
+Section~\ref{sec:tradeoff} add an assumed battery and ignore all
+non-radio consumption. In TOSSIM, a successful local send is not an
+acknowledged delivery, and lost packets are not retransmitted. Changing the
+deadline changes both the scheduling decision and the set of packets that
+count as late, so results across different $D$ do not measure only the
+scheduler. The Python deadline and $\alpha$ sweep reports only the original
+miss metric; for the main sweep the two metrics differ by at most 0.61~pp.
+
+\textbf{External validity.} Both models are single-hop with 20 sensors, a
+fixed topology and a sink that is always available. In Python, every
+transmission succeeds, so collisions and interference are not represented.
+TOSSIM traffic is periodic and identical for every seed, and runs last 60~s.
+The two models use different deadlines and queue capacities, the V1 sweeps
+vary one factor at a time, and the V2 implementation was evaluated only at
+$D = 1$~s and $Q = 4$. The results may not transfer to multi-hop networks,
+other traffic patterns or real hardware.
+
+\textbf{Conclusion validity.} The confidence intervals capture only the
+variation between seeds. Because all policies see the same traffic in a
+seed, paired intervals are very narrow, and in TOSSIM some collapse to zero
+width; this does not mean that the uncertainty under other traffic or on
+hardware is zero. No correction for multiple comparisons is applied, the
+deadline and $\alpha$ sweep uses only 10 seeds, and the Pareto fronts are
+based on means without accounting for their uncertainty.

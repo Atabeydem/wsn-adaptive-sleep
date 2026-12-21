@@ -1,0 +1,90 @@
+% ===========================================================================
+% Section 2 -- Related Work            (author: Bartu Nurgun)
+% Needs: natbib (\citet, \citep), booktabs, graphicx (\resizebox).
+% Append references_sec2_5_8.bib to references.bib.
+% ===========================================================================
+\section{Related Work}
+\label{sec:related}
+
+Radio duty-cycling has mostly been investigated for both Medium Access Control (MAC) protocols which determine when nodes monitor a radio channel and for techniques which adjust nodes’ sleep durations according to traffic and/or delay constraints. Table~\ref{tab:related} summarises the works discussed below and the signal each one adapts to.
+
+\subsection{Energy-Efficient MAC Protocols}
+\label{sec:related_mac}
+
+To reduce power consumption, the S-MAC \citep{ye2002smac}  schedules neighbouring nodes on a common periodic nodes to listen and sleep according to a pre-defined periodic pattern. Packets sent whilst nodes are sleeping must then
+wait until the subsequent listening interval to be processed and hence introduce delays. T-MAC \citep{vandam2003tmac} keeps the periodic frame but ends the active period early when no activity is heard for a timeout, so the active time follows the traffic load. D-MAC \citep{lu2004dmac} is designed for use with data collection applications. It offsets the wake-up times of nodes along a route to a base station such that packets may be relayed along multi-hop routes without having to wait for each node to finish its sleep interval before proceeding.
+
+Asynchronous schemes Rather than co-ordinating times, asynchronous schemes such as BMAC \citep{polastre2004bmac} ,have nodes poll a channel and add a ‘longer-than-polling-interval’ pre-amble to each data packet sent by a node. Later, an improved scheme. X-MAC \citep{buettner2006xmac} uses a sequence of shorter preambles containing the address of the intended receiver. This allows receivers to respond early and cause senders to terminate transmission. RI-MAC \citep{sun2008rimac} moves the initiative to the receiver, which announces that it is awake with a beacon. ContikiMAC \citep{dunkels2011contikimac} repeats the data frame itself as the wake-up signal and, according to its author, lets nodes keep their
+radios off for roughly 99\% of the time.
+
+These protocols determine \emph{how} a sleeping receiver is reached. The
+question studied here is different: given a fixed way of reaching the sink,
+\emph{how long} should a sensor sleep before its next transmission
+opportunity? This study does not develop a new MAC protocol. In the Python
+model each sensor sends in its own TDMA slot, and in TOSSIM
+\citep{levis2003tossim} the QDA policy runs on top of the existing TinyOS
+Active Message communication stack (\texttt{ActiveMessageC},
+\texttt{AMSenderC} and \texttt{AMReceiverC}), which it uses without
+modification; QDA only decides when the radio of a sensor is switched on and
+off.
+
+\subsection{Adaptive Duty Cycling and Queue-Aware Scheduling}
+\label{sec:related_adaptive}
+
+Several studies adapt the sleep schedule to a delay objective.
+\citet{lu2005dess} formulate the assignment of wake-up slots in a
+periodically sleeping network as an optimisation problem that minimises the
+end-to-end communication delay. \citet{merlin2010dutycycle} study the control
+of the duty cycle in low-power-listening MAC protocols.
+
+Queue-based methods use the local queue as the control signal.
+\citet{byun2011queue} adapt the duty cycle of a node according to its queue,
+and QCon \citep{byun2013qcon} controls the duty cycle through queue
+management with a feedback controller, so that the method follows variable
+traffic rates. Dual-QCon \citep{byun2013dualqcon} controls both the duty cycle
+and the queue threshold according to changing network conditions, and its
+asymptotic analysis shows that the end-to-end delay requirement is met by
+controlling parameters of the local nodes.
+
+Delays are introduced either by maintaining a queue, or by setting
+a parameter to achieve a desired delay. An additional signal – the
+age of the most recently enqueued packet – is used by the QDA policy
+analysed here. This constrains when the next node wakes up such
+that the oldest packet is serviced before $\alpha$ times its deadline has
+elapsed. Further, if packets arrive while the node is sleeping then
+the next wake-up is advanced. As mentioned above, QDA does not
+provide any guarantee that all packets will meet their deadlines due
+to potentially multiple packets being queued and a restricted number
+of packets that can be serviced at each wake-up. Moreover, in
+TOSSIM, packets may also not be successfully transmitted. Rather
+than providing such guarantees, we analyse how each of these factors
+affects: Section~\ref{sec:ablation} removes the queue rule, the
+packet-age bound and the arrival rescheduling one at a time, and
+Section~\ref{sec:discussion} compares the observed trends in two simulation
+models.
+
+\begin{table*}[!t]
+\centering
+\small
+\caption{Related approaches and the signal that controls their sleep
+behaviour.}
+\label{tab:related}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llll}
+\toprule
+Work & Type & What is adapted & Control signal \\
+\midrule
+S-MAC \citep{ye2002smac} & Synchronous MAC & -- (fixed listen/sleep schedule) & -- \\
+T-MAC \citep{vandam2003tmac} & Synchronous MAC & Length of the active period & Channel activity (timeout) \\
+D-MAC \citep{lu2004dmac} & Synchronous MAC & Wake-up times along the gathering tree & Position in the tree \\
+B-MAC \citep{polastre2004bmac} & Asynchronous MAC & -- (periodic channel sampling) & Long preamble \\
+X-MAC \citep{buettner2006xmac} & Asynchronous MAC & Preamble length & Early reply of the receiver \\
+RI-MAC \citep{sun2008rimac} & Receiver-initiated MAC & Transmission start & Receiver beacon \\
+ContikiMAC \citep{dunkels2011contikimac} & Asynchronous MAC & -- (periodic wake-ups) & Repeated data frames \\
+\citet{lu2005dess} & Sleep scheduling & Wake-up slot assignment & End-to-end delay objective \\
+QCon \citep{byun2013qcon} & Duty-cycle control & Duty cycle & Queue length (feedback) \\
+Dual-QCon \citep{byun2013dualqcon} & Duty-cycle control & Duty cycle and queue threshold & Queue length, delay requirement \\
+\textbf{QDA (this work)} & Sleep scheduling & Next wake-up time & Queue length, age of the oldest packet, arrivals \\
+\bottomrule
+\end{tabular}}
+\end{table*}
