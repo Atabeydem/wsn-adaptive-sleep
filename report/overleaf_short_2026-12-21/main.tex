@@ -3,36 +3,54 @@
 % !TeX spellcheck = en_US
 % !BIB program = biber
 
-\documentclass{rmiq-autores}
+% IEEE conference format (IEEEtran), following the Overleaf
+% "IEEE Conference Template". The previous journal-style class
+% (rmiq-autores.cls) is still in the project but no longer used.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage[backend=biber,style=ieee,natbib=true,isbn=false]{biblatex}
 \addbibresource{references.bib}
+
+\begin{document}
 
 %-------------------------------------------------------------- Title
 
-\tituloen{Queue- and Delay-Aware Adaptive Sleep Scheduling
+\title{Queue- and Delay-Aware Adaptive Sleep Scheduling
 in Wireless Sensor Networks}
 
 %-------------------------------------------------------------- Authors
 
-\autores{
-Recep~Atabey~Demir\afil{1}\corresp,
-Sherzod~Esanov\afil{2}
-and Bartu~Nurgün\afil{1}
+\author{
+\IEEEauthorblockN{Recep Atabey Demir}
+\IEEEauthorblockA{\textit{Department of Computer Engineering}\\
+\textit{Izmir University of Economics}\\
+Izmir, T\"urkiye}
+\and
+\IEEEauthorblockN{Sherzod Esanov}
+\IEEEauthorblockA{\textit{Department}\\
+\textit{Institution}\\
+City, Country}
+\and
+\IEEEauthorblockN{Bartu Nurg\"un}
+\IEEEauthorblockA{\textit{Department of Computer Engineering}\\
+\textit{Izmir University of Economics}\\
+Izmir, T\"urkiye}
 }
 
-\autorcorto{Demir \etal}
-
-\correo{author@institution.edu}
-
-\afiliacion{1}{Department of Computer Engineering,
-Izmir University of Economics, Izmir, Türkiye.}
-
-\afiliacion{2}{Department, Institution, City, Country.}
+\maketitle
 
 %-------------------------------------------------------------- Abstract
 
 % Responsible: Atabey
 
-\resumenen{
+\begin{abstract}
 Duty cycling saves energy in wireless sensor networks, but a node that
 sleeps too long makes its packets miss their deadlines. This paper studies
 a Queue- and Delay-Aware (QDA) sleep scheduling rule that sets the next
@@ -50,15 +68,12 @@ halves the energy of the first version under high and bursty traffic. Under
 bursty traffic, however, a short fixed sleep remains more reliable at about
 twice the energy. The Python and TOSSIM V1 results were reproduced
 independently.
-}
+\end{abstract}
 
-\keywords{Wireless Sensor Networks, Adaptive Sleep Scheduling,
-Duty Cycling, Energy Efficiency, TinyOS/TOSSIM}
-
-%-------------------------------------------------------------- Document
-
-\begin{document}
-\maketitle
+\begin{IEEEkeywords}
+wireless sensor networks, adaptive sleep scheduling, duty cycling,
+energy efficiency, TinyOS/TOSSIM
+\end{IEEEkeywords}
 
 %==============================================================
 % 1. INTRODUCTION
@@ -533,7 +548,7 @@ hardware.
 % DATA AND CODE AVAILABILITY
 %==============================================================
 
-\seccionfinal{Data and Code Availability}
+\section*{Data and Code Availability}
 
 The source code, experimental results and supporting analysis
 scripts are publicly available at:
