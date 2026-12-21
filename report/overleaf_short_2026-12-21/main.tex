@@ -1,0 +1,548 @@
+% !TeX program = pdflatex
+% !TeX encoding = UTF-8
+% !TeX spellcheck = en_US
+% !BIB program = biber
+
+\documentclass{rmiq-autores}
+\addbibresource{references.bib}
+
+%-------------------------------------------------------------- Title
+
+\tituloen{Queue- and Delay-Aware Adaptive Sleep Scheduling
+in Wireless Sensor Networks}
+
+%-------------------------------------------------------------- Authors
+
+\autores{
+Recep~Atabey~Demir\afil{1}\corresp,
+Sherzod~Esanov\afil{2}
+and Bartu~Nurgün\afil{1}
+}
+
+\autorcorto{Demir \etal}
+
+\correo{author@institution.edu}
+
+\afiliacion{1}{Department of Computer Engineering,
+Izmir University of Economics, Izmir, Türkiye.}
+
+\afiliacion{2}{Department, Institution, City, Country.}
+
+%-------------------------------------------------------------- Abstract
+
+% Responsible: Atabey
+
+\resumenen{
+Duty cycling saves energy in wireless sensor networks, but a node that
+sleeps too long makes its packets miss their deadlines. This paper studies
+a Queue- and Delay-Aware (QDA) sleep scheduling rule that sets the next
+wake-up from both the queue length and the age of the oldest queued packet,
+and brings the wake-up forward when a packet arrives during sleep. QDA is
+compared with always-on, fixed-interval and queue-based policies in a
+slot-based Python model and in a TinyOS/TOSSIM implementation on a shared
+radio channel, under low, high and bursty traffic. In the Python model, QDA
+has no eligible deadline misses in any scenario, while queue-only scheduling
+misses 37.96\% of the deadlines under low traffic; QDA uses at most 2.78\%
+more power at a 2\,s deadline. In TOSSIM, an improved implementation (V2)
+that adds arrival-triggered rescheduling and batch transmission lowers the
+deadline-miss rate from 72.47\% to 0.05\% under low traffic and nearly
+halves the energy of the first version under high and bursty traffic. Under
+bursty traffic, however, a short fixed sleep remains more reliable at about
+twice the energy. The Python and TOSSIM V1 results were reproduced
+independently.
+}
+
+\keywords{Wireless Sensor Networks, Adaptive Sleep Scheduling,
+Duty Cycling, Energy Efficiency, TinyOS/TOSSIM}
+
+%-------------------------------------------------------------- Document
+
+\begin{document}
+\maketitle
+
+%==============================================================
+% 1. INTRODUCTION
+% Responsible: Atabey
+%==============================================================
+
+\section{Introduction}
+\label{sec:intro}
+
+Wireless sensor networks (WSNs) are used in environmental monitoring,
+agriculture, industrial automation and other Internet of Things
+applications. Most sensor nodes run on batteries, and the radio is usually
+their largest energy consumer, so it is switched off whenever possible.
+Under duty cycling a node alternates between active and sleep
+periods~\citep{ye2002smac, vandam2003tmac}. Packets generated during sleep
+wait in the node's queue, so longer sleep saves energy but increases delay.
+
+A fixed sleep interval suits only one traffic level. Under heavy traffic a
+long interval lets the queue grow until packets overflow or miss their
+deadlines, and under light traffic a short interval wastes energy on
+wake-ups with nothing to send. Adapting the interval to the queue length
+helps, but the queue length alone is not enough: a single packet in an
+otherwise empty queue can be close to its deadline, and a queue-based rule
+will still choose a long sleep for it.
+
+This paper studies a Queue- and Delay-Aware (QDA) sleep scheduling rule that
+uses both the queue length and the age of the oldest queued packet to choose
+the next wake-up. QDA is compared with always-on, fixed-interval and
+queue-based policies in two simulation models. The contributions are:
+\begin{itemize}
+\item a QDA rule for a slot-based Python model, with an ablation that
+  removes the queue rule, the packet-age bound and arrival-triggered
+  rescheduling one at a time;
+\item a TinyOS/TOSSIM implementation on a shared radio channel, and an
+  improved version (V2) that adds arrival-triggered rescheduling and batch
+  transmission to remove two limitations of the first version (V1);
+\item an evaluation of energy, packet delivery, delay and deadline misses
+  under low, high and bursty traffic;
+\item an independent reproduction of the Python and TOSSIM V1 results.
+\end{itemize}
+The two models make different assumptions about the channel and the
+traffic, so their results are interpreted separately and only their trends
+are compared.
+
+%==============================================================
+% 2. RELATED WORK
+% Responsible: Bartu
+%==============================================================
+
+\input{sec2_related_work}
+
+%==============================================================
+% 3. SYSTEM MODEL AND PROPOSED METHOD
+% Responsible: Atabey
+%==============================================================
+
+\section{System Model and Proposed Method}
+\label{sec:proposed_method}
+
+\subsection{Network and Queue Model}
+
+The network is single-hop: $N$ sensor nodes send their packets to one sink,
+which is always awake. Each sensor stores its packets in a first-in,
+first-out queue of capacity $Q$, so that its queue length satisfies
+$0 \leq q_i(t) \leq Q$, and a packet that arrives at a full queue is
+dropped. Every packet has an application deadline $D$. Late packets are not
+removed from the queue; whether a packet met its deadline is determined from
+its delivery time. $A_i(t)$ denotes the age of the oldest packet in the
+queue of node $i$. The sensor radios switch between active and sleep states
+according to the scheduling policy.
+
+\subsection{Python Model and Scheduling Policies}
+\label{sec:python_policies}
+
+The Python simulator uses time division multiple access (TDMA). Each of the
+$N$ sensors owns one slot of length $t_s$ in a frame of length $T = N t_s$
+and transmits only in its own slot, so collisions do not occur. A node that
+wakes once every $k$ frames has a wake-up interval of $kT$.
+
+\emph{Always-on} uses its slot in every frame, and \emph{Fixed sleep} wakes
+every $k$ frames for a constant $k$. \emph{Queue-only} adapts $k$ to the
+queue. With $q_b$ and $q_a$ the queue lengths before and after a
+transmission opportunity and $q_{\mathrm{th}}$ a queue threshold, the next
+interval is
+\begin{equation}
+k'=
+\begin{cases}
+\max(k_{\min},\lfloor k/2\rfloor), & q_a>0 \lor q_b\geq q_{\mathrm{th}},\\
+\min(k_{\max},2k), & q_b=0,\\
+k, & \text{otherwise}.
+\end{cases}
+\label{eq:queue_adaptation}
+\end{equation}
+The interval is thus halved while packets remain or the queue has reached
+the threshold, and doubled when the node wakes to an empty queue. If
+arrivals during sleep fill the queue to $q_{\mathrm{th}}$, the wake-up is
+brought forward to the next slot. \emph{Fair Queue-only} is Queue-only with
+its longest interval limited by the deadline,
+\begin{equation}
+k_{\max}^{\mathrm{fair}} = \max\{2^m \mid 2^m T \leq D,\ m \in \mathbb{N}_0\},
+\label{eq:fair_queue}
+\end{equation}
+and shows how much can be gained by capping the interval alone.
+
+\emph{QDA} keeps the queue rule and adds a bound derived from the age of the
+oldest packet. With $a_i$ the generation time of the packet at the head of
+the queue, $o_i$ the slot offset of node $i$ and $0 < \alpha \leq 1$ the
+fraction of the deadline that a packet may wait, the last frame in which
+this packet has waited at most $\alpha D$ is
+\begin{equation}
+F_i^{D} = \left\lfloor \frac{a_i+\alpha D-o_i}{T} \right\rfloor ,
+\label{eq:deadline_frame}
+\end{equation}
+with $F_i^{D} = \infty$ for an empty queue. After a wake-up in frame $f$, the
+next wake-up frame is
+\begin{equation}
+F_i^{\mathrm{next}} = \min\left(f+k',\ \max(f+1,F_i^{D})\right).
+\label{eq:qda_next_wake}
+\end{equation}
+When a packet arrives during sleep in frame $f$, the planned wake-up is
+recomputed as
+\begin{equation}
+F_i^{\mathrm{next}} = \min\left(F_i^{Q},\ \max(f,F_i^{D})\right),
+\label{eq:qda_arrival}
+\end{equation}
+where $F_i^{Q}$ is the wake-up frame given by the queue rule, so an arrival
+can only bring a wake-up forward. The experiments use $\alpha = 0.75$; a
+smaller $\alpha$ serves packets earlier at the cost of more wake-ups.
+
+\subsection{TinyOS/TOSSIM Implementation}
+\label{sec:tossim_impl}
+
+The TinyOS policies are written in nesC~\citep{gay2003nesc} and run in
+TOSSIM~\citep{levis2003tossim}, where all sensors share one radio channel,
+so delivery also depends on channel conditions. Separate timers control
+packet generation and the radio, so packets are generated while the radio
+is off. Every packet carries its node ID and a sequence number, and
+generation and reception are logged. The Queue-aware policy sleeps for a
+time (in seconds) that depends on the queue length $q$:
+\begin{equation}
+S_Q(q)=
+\begin{cases}
+2.000, & q\leq1,\\
+0.500, & q=2,\\
+0.125, & q\geq3.
+\end{cases}
+\label{eq:tossim_queue_sleep}
+\end{equation}
+QDA V1 also uses the age of the oldest packet. With minimum sleep
+$S_{\min}$, the time $T_a$ from radio start to the first transmission
+opportunity and a safety margin $T_g$, the remaining delay budget is
+$R_D = D - A_i(t) - T_a - T_g$, and a node with a non-empty queue sleeps for
+\begin{equation}
+S_{\mathrm{V1}} = \max\left(S_{\min},\ \min(S_Q(q),R_D)\right),
+\label{eq:tossim_v1_sleep}
+\end{equation}
+with $S_{\min} = T_a = 0.125$\,s and $T_g = 0.0625$\,s.
+
+V1 has two limitations. The sleep time is computed only when the radio is
+switched off, so a packet generated during sleep cannot bring the wake-up
+forward, and only one packet is sent per wake-up. QDA V2 removes both. When
+a packet is queued during sleep at time $t$ and $w$ is the planned wake-up,
+the node computes
+\begin{equation}
+R_{\mathrm{new}} = \max\left(\delta,\ D-A_i(t)-T_a-T_g\right),
+\label{eq:rescheduling_budget}
+\end{equation}
+where $\delta = 1/1024$\,s is one TinyOS timer tick, and moves the wake-up to
+$t + R_{\mathrm{new}}$ if $R_{\mathrm{new}} < w - t$; a wake-up is never
+postponed. After each completed send, the node sends the next packet while
+$q_i(t) > 0$ and fewer than $B_{\max} = 3$ packets have been sent in the
+current wake-up. In the V2 experiments all policies use this batch limit,
+but only QDA reschedules on arrival. Two ablation variants isolate the
+mechanisms: \emph{Arrival-only} (rescheduling, one packet per wake-up) and
+\emph{Batch-only} (no rescheduling, up to three packets). The application
+has no end-to-end acknowledgements or retransmissions, so a completed local
+send does not guarantee delivery.
+
+%==============================================================
+% 4. EXPERIMENTAL METHODOLOGY
+% Responsible: Sherzod
+%==============================================================
+
+\section{Experimental Methodology}
+\label{sec:methodology}
+
+Both models use 20 sensors and the three traffic scenarios of
+Table~\ref{tab:setup}. Because they differ in traffic, channel access,
+service capacity, energy accounting and deadline, their results are
+reported separately (Sections~\ref{sec:python_results}
+and~\ref{sec:tossim_results}) and are never compared numerically.
+
+\subsection{Simulation Configuration}
+\label{sec:config}
+
+In the Python model a slot lasts 10\,ms and a frame $T = 200$\,ms. An awake
+node listens for a 1\,ms guard time and then sends up to $B$ packets, each
+followed by a 0.5\,ms acknowledgement turnaround. A 60-byte packet at
+250\,kbit/s~\citep{ieee802154} takes 1.92\,ms, so
+\begin{equation}
+B = \left\lfloor \frac{t_{\mathrm{slot}} - t_{\mathrm{guard}}}
+                       {t_{\mathrm{pkt}} + t_{\mathrm{ACK}}} \right\rfloor
+  = \left\lfloor \frac{10 - 1}{1.92 + 0.5} \right\rfloor = 3 .
+\label{eq:batch}
+\end{equation}
+Transmissions never fail. Runs last 1{,}800\,s, and the first 60\,s are
+excluded. Arrivals depend only on the seed, the scenario and the node, so
+all policies see the same packets in a given run.
+
+The TOSSIM application is compiled for the MICAz platform. Node~0 is the
+sink and never sleeps. The link gain is $-45$\,dB between each sensor and
+the sink and $-55$\,dB between sensors, and the noise model is built from a
+200-reading trace. Runs last 60\,s. Packets are generated by periodic
+timers, so all policies and seeds share the same nominal traffic. The batch
+scripts check this by comparing the log of each policy with the Always-on
+run of the same scenario and seed: the packet IDs must be identical and
+every generation time must lie within one 1/1024\,s timer tick
+(976{,}563\,ns) of the reference. A packet counts as delivered only when the
+sink logs it.
+
+\begin{table*}[t]
+\centering
+\small
+\caption{Configuration of the two models.}
+\label{tab:setup}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}@{}}
+\toprule
+Setting & Python (TDMA) & TinyOS/TOSSIM \\
+\midrule
+Channel access & Own 10\,ms slot in a 200\,ms frame & Shared radio channel (MICAz) \\
+Packets per wake-up & Up to 3 & V1: 1; V2: up to 3 \\
+Run length / warm-up & 1{,}800\,s / 60\,s & 60\,s / none \\
+Default $D$ / $Q$ & 2\,s / 30 packets & 1\,s / 4 packets \\
+Low / high traffic & Poisson, 0.2 / 4\,pkt/s per sensor & Periodic, 0.5 / 2\,pkt/s per sensor \\
+Bursty traffic & ON/OFF: 10\,pkt/s (mean 2\,s), 0.1\,pkt/s (mean 18\,s) & 5\,s cycle: 8\,pkt/s for 2\,s, then 1\,pkt/s \\
+Fixed sleep & 1, 2, 4, 8, 16 frames & 125 to 2{,}000\,ms \\
+Adaptive policies & $k \in [1, 16]$ frames, $q_{\mathrm{th}} = 6$; Fair: $k_{\max} = 8$; $\alpha = 0.75$ & Eq.~\eqref{eq:tossim_queue_sleep}; active period 125\,ms \\
+Seeds & 20 per configuration & 20 (42 to 61) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Experiments}
+\label{sec:design}
+
+The Python main sweep runs 9 policies in 3 scenarios with 20 seeds (540
+runs). It is followed by a deadline and $\alpha$ sweep
+($D \in \{1, 2, 4\}$\,s, $\alpha \in \{0.5, 0.75, 0.9\}$, 10 seeds, 450
+runs) and a policy analysis (3{,}000 runs) covering the ablation, the batch
+size, the queue threshold and the queue capacity. In TOSSIM, V1 was run
+with 4 policies and 4 additional fixed intervals (480 runs) and with deadline
+(0.5 to 3\,s) and queue capacity (2 to 16) sweeps (540 runs); V2 was run
+with 8 policies (480 runs) and the two ablation variants (120 runs). Every
+policy uses the same seeds, so policies are compared seed by seed.
+
+\subsection{Energy Model}
+\label{sec:energy}
+
+Neither model measures energy. Both estimate radio energy from the time
+spent in each radio state and ignore CPU and sensing energy. The Python
+model uses approximate CC2420 values~\citep{cc2420}: a 3\,V supply, 17.4\,mA
+when transmitting, 18.8\,mA when listening, 20\,$\mu$A when asleep and a
+1\,ms wake-up. Energy is summed per frame from the time spent transmitting,
+listening (wake-up, guard and acknowledgement times) and sleeping, and is
+reported as mean radio power per node. An idle wake-up costs 0.1247\,mJ,
+about ten times as much as a frame spent asleep (0.012\,mJ), so the energy
+of the adaptive policies grows with their number of wake-ups. TOSSIM has no
+energy model, so energy is computed from the logged radio events as the
+total over the 20 sensors,
+\begin{equation}
+E_{\mathrm{TOSSIM}}\,[\mathrm{mJ}] = \sum_{i=1}^{20} \bigl(
+  60\, t^{(i)}_{\mathrm{ON}} + 0.06\, t^{(i)}_{\mathrm{OFF}}
+  + 0.1\, n^{(i)}_{\mathrm{start}} \bigr),
+\label{eq:etossim}
+\end{equation}
+with times in seconds: the radio draws 60\,mW when on and 0.06\,mW when off,
+and each radio start costs 0.1\,mJ. Transmit and receive power are treated
+as equal.
+
+\subsection{Performance Metrics}
+\label{sec:metrics}
+
+The packet delivery rate (PDR) is the number of delivered packets divided by
+the number of generated packets, and latency is measured from generation to
+delivery for delivered packets only. The main deadline metric is the
+eligible-packet deadline-miss rate,
+\begin{equation}
+\mathrm{DMR} = \frac{\lvert\{\text{eligible, not received within } D\}\rvert}
+                    {\lvert\{\text{eligible}\}\rvert}.
+\label{eq:dmr}
+\end{equation}
+A packet is eligible if its deadline falls before the end of the run $H$,
+$t_{\mathrm{gen}} + D < H$; lost, late and still-queued eligible packets all
+count as misses. TOSSIM uses $H = 60$\,s. In Python, $H = 1{,}799.8$\,s, the
+end of the last simulated frame (Section~\ref{sec:reproducibility}), and an
+eligible packet must also have been generated after the warm-up and handled
+at one of its node's slots, packets dropped on a full queue included. Energy
+is the mean radio power per node in Python and the total sensor radio energy
+in TOSSIM. Results are means over the seeds. Policies are compared through
+paired, seed-by-seed differences with 95\% Student-$t$ intervals that are
+not corrected for multiple comparisons. Because TOSSIM traffic is
+deterministic, its intervals reflect only simulator randomness.
+
+%==============================================================
+% 5. PYTHON SIMULATION RESULTS
+% Responsible: Bartu
+%==============================================================
+
+\input{sec5_python_results}
+
+%==============================================================
+% 6. TINYOS/TOSSIM RESULTS
+% Responsible: Atabey
+%==============================================================
+
+\section{TinyOS/TOSSIM Results}
+\label{sec:tossim_results}
+
+The TOSSIM results use $D = 1$\,s and $Q = 4$ unless stated otherwise and
+are means over 20 seeds. Energy is the total radio energy of the 20 sensors
+over 60\,s. Table~\ref{tab:tossim} gives the V2 runs, the two ablation
+variants and QDA V1.
+
+\begin{table*}[t]
+\centering
+\small
+\caption{TOSSIM results: means over 20 seeds ($D = 1$\,s, $Q = 4$). Always-on,
+Fixed 250\,ms, Queue-aware, Batch-only and QDA V2 send up to 3 packets per
+wake-up; QDA V1 and Arrival-only send one. $E$: total radio energy of the 20
+sensors. PDR was not computed for the two ablation variants (--).}
+\label{tab:tossim}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{Low traffic} & \multicolumn{3}{c}{High traffic} & \multicolumn{3}{c}{Bursty traffic} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-10}
+Policy & PDR (\%) & DMR (\%) & $E$ (J) & PDR (\%) & DMR (\%) & $E$ (J) & PDR (\%) & DMR (\%) & $E$ (J) \\
+\midrule
+Always-on    & 99.45 & 0.55  & 71.65 & 98.85 & 1.05  & 71.65 & 95.50 & 4.49  & 71.65 \\
+Fixed 250\,ms & 99.40 & 0.60  & 24.45 & 98.65 & 1.01  & 24.90 & 96.59 & 3.40  & 25.57 \\
+Queue-aware  & 97.01 & 54.28 & 4.61  & 69.04 & 97.00 & 5.16  & 36.80 & 93.50 & 5.25 \\
+QDA V1       & 99.72 & 72.47 & 4.84  & 98.29 & 3.42  & 18.86 & 59.09 & 62.12 & 22.05 \\
+Arrival-only & --    & 0.05  & 4.84  & --    & 0.00  & 18.86 & --    & 58.66 & 20.88 \\
+Batch-only   & --    & 54.28 & 4.61  & --    & 78.73 & 7.97  & --    & 76.75 & 8.13 \\
+\textbf{QDA V2} & 99.95 & 0.05 & 4.84 & 99.11 & 0.05 & 10.14 & 62.20 & 37.09 & 12.17 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{QDA V1.} Delay information helps most under load. Under high
+traffic, QDA V1 lowers the DMR of the V1 Queue-aware policy from 100\% to
+3.42\% and raises the PDR from 96.27\% to 98.29\%, for 18.86 instead of
+18.69\,J. Under low traffic it uses only 4.84\,J and delivers 99.72\% of the
+packets, but 72.47\% miss the deadline, because a node that has chosen a
+long sleep with an empty queue keeps it when a packet arrives. Under bursty
+traffic, with one packet per wake-up, the four-packet queue overflows and
+QDA V1 misses 62.12\%. The V1 sweeps show the same limits. Relaxing the
+deadline from 1 to 3\,s lowers the low-traffic DMR from 72.47\% to 0.34\%,
+and tightening it to 0.5\,s raises the high-traffic DMR from 3.42\% to
+86.48\%. Under bursty traffic a 16-packet queue removes all overflows and
+raises the PDR to 94.17\%, but the DMR stays at 86.00\%, so a larger buffer
+does not make packets timely.
+
+\textbf{QDA V2.} With arrival rescheduling and batch transmission, QDA V2
+removes most of these misses. Under low traffic its DMR falls from 72.47\%
+to 0.05\% at the same energy and its PDR rises to 99.95\%. Under high
+traffic the DMR falls to 0.05\% and the energy from 18.86 to 10.14\,J,
+because several packets share one wake-up. Under bursty traffic the DMR
+falls from 62.12\% to 37.09\% and the energy from 22.05 to 12.17\,J, but
+QDA V2 is not the most reliable choice there: Fixed 250\,ms misses only
+3.40\% and delivers 96.59\% of the packets, at 2.1 times the energy.
+Queue-aware misses 54.28\% to 97.00\% of the deadlines, and Always-on uses
+71.65\,J in every scenario. Over the 20 paired seeds, V2 lowers the DMR of
+V1 by 72.41, 3.37 and 25.03 percentage points under low, high and bursty
+traffic, and the mean delay by 0.26 to 0.42\,s.
+
+\textbf{Ablation.} Arrival rescheduling alone lowers the DMR to 0.05\% under
+low and 0.00\% under high traffic but keeps the energy of V1 under load.
+Batch transmission alone lowers the energy under load to about 8\,J but
+misses 54.28\% to 78.73\% of the deadlines. Together they give V2 the low
+DMR of rescheduling at 54\% of its energy under high traffic (10.14 against
+18.86\,J), and under bursty traffic only the combination lowers the DMR
+below 58.66\%. Rescheduling serves new packets in time, and batching empties
+the queue with fewer wake-ups.
+
+%==============================================================
+% 7. REPRODUCIBILITY AND VERIFICATION
+% Responsible: Sherzod
+%==============================================================
+
+\section{Reproducibility and Verification}
+\label{sec:reproducibility}
+
+Before the analysis, the published Python and TOSSIM V1 results were
+reproduced independently, without changing any simulator code or published
+result. The verification code, reproduced data and checksums are in the
+\texttt{reproduction/} and \texttt{tests/} folders of the repository.
+
+\textbf{Python.} The smoke test, the main sweep and the deadline and
+$\alpha$ sweep (27, 540 and 450 records) were re-run from the reference
+commit \texttt{3a58ab9} with Python~3.12.15 and NumPy~2.5.5 and compared
+cell by cell with the published files. All packet counts agree exactly. The
+only differences are in the last digits of the delay statistics (at most
+$3.3 \times 10^{-14}$ in relative terms), as expected from a different NumPy
+version, and repeated runs give byte-identical files. The original frame
+loop computes $\lfloor 1800 / 0.2 \rfloor$ as 8{,}999 frames in
+floating-point arithmetic, so the last 0.2\,s is never simulated; power is
+unaffected because energy is divided by the simulated time.
+
+\textbf{TOSSIM V1.} The 24 smoke-test runs and the 240 main runs were
+repeated in the recorded TinyOS Docker image (nesC~1.3.6, Python~2.7.9). All
+33 source and build files matched their recorded SHA-256 hashes, and the
+regenerated result files match the published files line for line. A new
+Python~3 parser, written from the metric definitions and the nesC log
+messages without reference to the original scripts, recomputes every metric
+from the raw logs, including PDR, latency, energy (Eq.~\eqref{eq:etossim})
+and the eligible-packet DMR, without a single mismatch in the 240 runs. The
+traffic check failed on the same two comparisons as in the original batch
+(seeds 44 and 46, bursty traffic, Queue-aware). In each, one packet was
+generated one timer tick plus a few nanoseconds later than in the Always-on
+run (976{,}571\,ns against the 976{,}563\,ns tolerance). No packet ID was
+missing or extra in any of the 180 comparisons, and the cause of the
+nanosecond offsets inside TOSSIM has not been established.
+
+\textbf{Tests.} The verification added 1{,}295 automated tests (1{,}304 with
+the policy regression tests), and all of them pass. They check packet
+accounting, slot capacity (Eq.~\eqref{eq:batch}), the warm-up exclusion,
+both energy models against hand-computed values and the parser on
+hand-written logs with known answers. In a mutation
+test~\citep{jia2011mutation}, all 21 deliberately introduced errors, such as
+a wrong radio current or an off-by-one percentile, were detected. The V1
+sweeps and the V2 runs were not reproduced, and a successful reproduction
+confirms the pipeline and the metric definitions, not that the energy
+estimates match real hardware.
+
+%==============================================================
+% 8. DISCUSSION
+% Responsible: Bartu
+%==============================================================
+
+\input{sec8_discussion}
+
+%==============================================================
+% 9. CONCLUSIONS AND FUTURE WORK
+% Responsible: Atabey
+%==============================================================
+
+\section{Conclusions}
+\label{sec:conclusions}
+
+This paper studied QDA, a sleep scheduling rule that sets the next wake-up
+from the queue length and the age of the oldest queued packet. In a
+slot-based Python model, QDA had no eligible deadline misses in any traffic
+scenario, while queue-only scheduling missed 37.96\% of the deadlines under
+low traffic. The ablation showed that the packet-age bound removes these
+misses only together with arrival-triggered rescheduling. In TinyOS/TOSSIM,
+the first implementation could not reschedule a wake-up during sleep and
+sent one packet per wake-up. The improved V2 implementation, which adds both
+mechanisms, lowered the deadline-miss rate to 0.05\%, 0.05\% and 37.09\%
+under low, high and bursty traffic and reduced the energy under load. On a
+shared channel with a four-packet queue and bursty traffic, however, a short
+fixed sleep was more reliable at about twice the energy, so QDA does not
+dominate every alternative. Sleep decisions should therefore take packet
+deadlines and the available service capacity into account, not only the
+queue length.
+
+Future work includes adapting the batch limit to the traffic, adding
+end-to-end acknowledgements and retransmissions, studying multi-hop and
+larger networks with realistic traffic, and measuring energy on real sensor
+hardware.
+
+%==============================================================
+% DATA AND CODE AVAILABILITY
+%==============================================================
+
+\seccionfinal{Data and Code Availability}
+
+The source code, experimental results and supporting analysis
+scripts are publicly available at:
+
+\url{https://github.com/Atabeydem/wsn-adaptive-sleep}
+
+
+%-------------------------------------------------------------- References
+
+\printbibliography
+
+\end{document}
