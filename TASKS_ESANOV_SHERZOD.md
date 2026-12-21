@@ -18,9 +18,9 @@ Source: *WSN_Adaptive_Sleep_Reproduction_and_Team_Plan_EN.pdf*, pages 11–13.
 | 12–13 Dec | Environment setup | ✅ |
 | 14–15 Dec | Python + V1 core runs | ✅ (done 17 Dec) |
 | 16–17 Dec | Log and energy validation | ✅ |
-| 18 Dec | Write the infrastructure/energy report section | ✅ (draft done 20 Dec) |
+| 18 Dec | Write the infrastructure/energy report section | ✅ (draft 20 Dec; Sections 4 and 7 in Overleaf 21 Dec) |
 | 19–20 Dec | Methods presentation (2–4 min) | ☐ |
-| 21 Dec | Review, defense, submission | ☐ |
+| 21 Dec | Review, defense, submission | ⏳ report review done; defense and submission open |
 
 > **S2 blocks others:** Atabey's V2 runs need my V1 Always-on reference logs. Start the Docker batch first.
 > If time runs short, do these first: Python smoke run → V1 core → share logs with Atabey.
@@ -172,6 +172,8 @@ Branch `team/simulator-energy` → `main`, reviewed by Bartu and Atabey.
 
 - [x] **Report section (18 Dec):** simulation infrastructure, traffic, energy model, reproducibility results. Label reproduced and historical results separately.
   *Draft in `reproduction/report_section_S1_S2.tex` (merged with PR #3). Still to add: AI-tool disclosure in the contribution paragraph.*
+- [x] **Team report in Overleaf: Section 4 (Experimental Methodology) and Section 7 (Reproducibility and Verification)**
+  *Written 20 Dec. Revised 21 Dec after Atabey's two reviews: MICAz setup, run breakdowns, eligible-DMR definitions, traffic-check wording, test counts, passive voice. All cross-references resolve and the compile has no errors. Copies in `reproduction/report/` on this branch.*
 - [ ] **Methods presentation (19–20 Dec):** 2–4 minutes
 - [ ] **Review** at least one PR from Bartu or Atabey
   - Bartu's `feature/python-policy-analysis` was merged as PR #4 on 20 Dec without my review; review the next open PR instead
