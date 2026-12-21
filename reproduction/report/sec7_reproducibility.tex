@@ -10,10 +10,11 @@
 \label{sec:reproducibility}
 
 Before the analysis in Sections~\ref{sec:python_results}
-and~\ref{sec:tossim_results}, we checked the published results
-independently. We re-ran the simulations in a clean environment, compared
-the outputs with the published data value by value, and recomputed the
-TOSSIM metrics from the raw logs with a separately written parser. No
+and~\ref{sec:tossim_results}, the published results were checked
+independently. The simulations were re-run in a clean environment, the
+outputs were compared with the published data value by value, and the
+TOSSIM metrics were recomputed from the raw logs with a separately written
+parser. No
 simulator code or published result was changed. All verification code,
 reproduced data and checksums are in the \texttt{reproduction/} and
 \texttt{tests/} folders of the repository, and Table~\ref{tab:repro}
@@ -40,20 +41,20 @@ Independent parser on raw V1 logs & 240 & 0 mismatches in every compared column,
 \subsection{Independent Reproduction of Python Experiments}
 \label{sec:repro-python}
 
-We re-ran the smoke test, the main sweep and the deadline and $\alpha$ sweep
-(27, 540 and 450 records) from the reference commit \texttt{3a58ab9}, using
-Python~3.12.15 and NumPy~2.5.5 on macOS (arm64). Each reproduced CSV was
+The smoke test, the main sweep and the deadline and $\alpha$ sweep (27, 540
+and 450 records) were re-run from the reference commit \texttt{3a58ab9},
+using Python~3.12.15 and NumPy~2.5.5 on macOS (arm64). Each reproduced CSV was
 compared cell by cell with the published file, with rows matched by
 scenario, deadline, policy and seed. All counts (generated, delivered,
 dropped, late and pending packets) agree exactly. The only differences
 appear in the last digits of the mean and P95 delay and are at most
-$3.3 \times 10^{-14}$ in relative terms, which is what we expect when a
-different NumPy version sums the same values in a different order. A second
+$3.3 \times 10^{-14}$ in relative terms, which is the expected effect of a
+different NumPy version summing the same values in a different order. A second
 run on the same machine gave byte-identical files, so for a given seed the
 simulator is deterministic.
 
-We also found two properties of the original code, which we documented but
-left unchanged. The frame loop computes the number of frames as
+Two properties of the original code were also found; both were documented
+but left unchanged. The frame loop computes the number of frames as
 $\lfloor 1800 / 0.2 \rfloor$, which gives 8{,}999 in binary floating-point
 arithmetic, so the last 0.2\,s is never simulated. Power is still correct
 because energy is divided by the simulated time. In addition, the scripts
@@ -64,8 +65,8 @@ by byte. The package versions used for the original run were not recorded.
 \subsection{Independent Reproduction of TOSSIM V1 Experiments}
 \label{sec:repro-tossim}
 
-\paragraph{Environment.} We repeated the V1 smoke test (24 runs) and the 240
-main runs in a new container of the historical Docker image
+\paragraph{Environment.} The V1 smoke test (24 runs) and the 240 main runs
+were repeated in a new container of the historical Docker image
 \nolinkurl{ucmercedandeslab/tinyos:tossim}, whose digest matches the one
 recorded in the repository (nesC~1.3.6, Python~2.7.9). The container ran
 under \nolinkurl{linux/amd64} emulation on an arm64 host. All 33 source and
@@ -74,14 +75,14 @@ files (per-run results, summary statistics and paired comparisons) match the
 published files line for line. The repository also stores the SHA-256 hashes
 of all 240 raw logs, so copies of the logs can be checked.
 
-\paragraph{Independent parser.} We wrote a new Python~3 parser that
-recomputes every V1 metric from a raw log: generated, delivered and dropped
+\paragraph{Independent parser.} A new Python~3 parser recomputes every V1
+metric from a raw log: generated, delivered and dropped
 packets, PDR, mean and P95 latency, the legacy and eligible-packet deadline
 metrics, radio on and off time, wake-ups and energy
-(Eq.~\eqref{eq:etossim}). The parser is based on the metric definitions and
-the log messages in the nesC code, and we did not use the original analysis
-scripts when writing it. If the two agree, both therefore implement the
-stated definitions. Columns that the published files round to four decimals
+(Eq.~\eqref{eq:etossim}). The parser was written from the metric
+definitions and the log messages in the nesC code, without reference to the
+original analysis scripts, so agreement between the two shows that both
+implement the stated definitions. Columns that the published files round to four decimals
 are compared with an absolute tolerance of $5 \times 10^{-5}$, and all other
 columns are compared exactly up to floating-point rounding. Every expected
 log has to be present; a missing or unexpected log makes the check fail. On
@@ -90,12 +91,14 @@ the 240 reproduced logs the parser matches both \texttt{experiments.csv} and
 independent implementation can recompute the published PDR, latency, energy
 and eligible-packet DMR from the raw logs.
 
-\paragraph{Traffic-validation failure.} The batch driver checks that every
-policy generates the same packets as the Always-on run. Generation times may
-differ by up to 976{,}563\,ns, which is one 1/1024\,s timer tick
+\paragraph{Traffic-validation failure.} The batch driver compares the
+packets generated under each policy with those of the Always-on run of the
+same scenario and seed. Packets are identified by node and sequence number,
+and the check fails if a packet ID is missing or extra, or if a generation
+time differs by more than 976{,}563\,ns, which is one 1/1024\,s timer tick
 (976{,}562.5\,ns) rounded up. In the original batch this check stopped on two
 comparisons that were 8\,ns over the tolerance, and the results were exported
-with a recovery script that uses a tolerance of 976{,}583\,ns. Our run
+with a recovery script that uses a tolerance of 976{,}583\,ns. The reproduced run
 stopped on exactly the same two comparisons (seeds 44 and 46, bursty
 traffic, queue-aware policy), each with a difference of 976{,}571\,ns. The
 failure came back with the same size on a different machine, so it is
@@ -104,13 +107,13 @@ is generated at 57.735000010\,s under Always-on and at 57.735976581\,s under
 Queue-aware: one timer tick later, plus 9\,ns. Of the 4{,}540 packets in that
 comparison, 4{,}353 have identical generation times, 117 differ by at most
 20\,ns, 67 by about one tick, two by less than a tick and one by
-976{,}571\,ns. The set of packets is the same in all 180 comparisons. In the
-logs, then, the failure looks like an ordinary one-tick timer shift with a
-few nanoseconds added on top, and no traffic is lost or reordered. We used
-the recovery script only after confirming its documented conditions: the
-same failure, all 240 logs complete and no exported result file. The logs do
-not show what causes the nanosecond offsets inside TOSSIM, and we have not
-established it.
+976{,}571\,ns. In all 180 comparisons, no generated packet ID is missing or
+extra. In the logs, the failure therefore appears as an ordinary one-tick
+timer shift with a few nanoseconds added on top, while the same packet IDs
+are generated. The recovery script was used only after its documented
+conditions had been confirmed: the same failure, all 240 logs complete and
+no exported result file. The logs do not show what causes the nanosecond
+offsets inside TOSSIM, and this cause has not been established.
 
 \subsection{Packet Accounting, Energy Validation and Software Testing}
 \label{sec:testing}
@@ -141,16 +144,16 @@ original energy analysis agree to within $10^{-13}$\,s. Hand-written logs
 with known answers test every metric of the parser, including the boundary
 cases of the eligibility rule and the on-time rule.
 
-To see whether these tests would catch real mistakes, we introduced 21 small
-errors into a copy of the code, one at a time (mutation
+To check whether these tests would catch real mistakes, 21 small errors
+were introduced into a copy of the code, one at a time (mutation
 testing~\citep{jia2011mutation}). They included a wrong radio current, an
 uncharged ACK, an off-by-one P95, a wrong deadline boundary and an ignored
 missing log. The verification tests failed for all 21. Earlier rounds of
 this check had exposed gaps in the traffic, percentile and boundary tests,
-and we closed them before the final run.
+and these gaps were closed before the final run.
 
-\paragraph{Scope.} We reproduced only the Python sweeps and the TOSSIM V1
-main runs; the V1 fixed-sleep and parameter sweeps and the V2 runs were not
+\paragraph{Scope.} Only the Python sweeps and the TOSSIM V1 main runs were
+reproduced; the V1 fixed-sleep and parameter sweeps and the V2 runs were not
 repeated. A successful reproduction shows that the pipeline gives the same
 results when run again and that the published numbers follow the stated
 definitions. It does not show that the definitions themselves are right, and
