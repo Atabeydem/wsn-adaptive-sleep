@@ -1,0 +1,44 @@
+% ===========================================================================
+% Section 2 -- Related Work            (author: Bartu Nurgun)
+% Shortened for the 6--8 page limit; the full version is in the repository
+% branch report/overleaf-backup-2026-12-21.
+% ===========================================================================
+\section{Related Work}
+\label{sec:related}
+
+Work on radio duty cycling covers both medium access control (MAC)
+protocols, which decide how a sleeping receiver is reached, and scheduling
+methods that adapt sleep durations to traffic or delay. Synchronous MAC
+protocols coordinate the sleep of neighbouring nodes. S-MAC~\citep{ye2002smac}
+uses a fixed periodic listen and sleep schedule, so packets generated
+during sleep wait for the next listen period. T-MAC~\citep{vandam2003tmac}
+ends the active period early after a timeout without channel activity, and
+D-MAC~\citep{lu2004dmac} staggers wake-up times along a data-gathering tree
+so that packets are relayed without waiting at every hop. Asynchronous
+protocols avoid shared schedules. In B-MAC~\citep{polastre2004bmac} nodes
+sample the channel periodically and senders transmit a preamble longer than
+the sampling interval, X-MAC~\citep{buettner2006xmac} replaces it with short
+addressed preambles that the receiver can answer early,
+RI-MAC~\citep{sun2008rimac} lets the receiver announce with a beacon that it
+is awake, and ContikiMAC~\citep{dunkels2011contikimac} repeats the data frame
+itself as the wake-up signal.
+
+This paper takes the way of reaching the sink as given and asks how long a
+sensor should sleep before its next transmission opportunity; it does not
+propose a new MAC protocol. In the Python model each sensor sends in its own
+TDMA slot. In TOSSIM~\citep{levis2003tossim}, QDA runs on top of the
+unmodified TinyOS Active Message stack and decides only when the radio is
+switched on and off.
+
+Several studies adapt the sleep schedule to delay. \citet{lu2005dess} assign
+wake-up slots to minimise the end-to-end delay in a periodically sleeping
+network, and \citet{merlin2010dutycycle} study duty-cycle control in
+low-power-listening MAC protocols. Queue-based methods use the local queue
+as the control signal: \citet{byun2011queue} adapt the duty cycle to the
+queue length, QCon~\citep{byun2013qcon} does so with a feedback controller,
+and Dual-QCon~\citep{byun2013dualqcon} also controls the queue threshold to
+meet an end-to-end delay requirement. QDA uses the age of the oldest queued
+packet as a second signal and brings the next wake-up forward when a packet
+arrives during sleep. It offers no deadline guarantee: several packets can
+be queued at once, only a limited number are served per wake-up, and in
+TOSSIM a transmission can fail.

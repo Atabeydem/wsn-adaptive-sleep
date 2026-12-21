@@ -1,0 +1,48 @@
+% ===========================================================================
+% Section 8 -- Discussion            (author: Bartu Nurgun)
+% Shortened for the 6--8 page limit; the full version, with the trade-off
+% figures, Pareto and lifetime tables, is in the repository branch
+% report/overleaf-backup-2026-12-21.
+% ===========================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Comparison of the Two Models}
+
+The main effects point in the same direction in both models. The
+queue-based baseline picks its longest sleep when the queue is short, and a
+packet that arrives next waits past its deadline (37.96\% DMR for Queue-only
+in Python, 54.28\% for Queue-aware in TOSSIM V2). An age bound on the
+oldest packet fixes this when an arrival is allowed to bring the wake-up
+forward. Without arrival rescheduling QDA misses 37.51\% in Python, and in
+TOSSIM rescheduling alone lowers the low-traffic DMR of V1 from 72.47\% to
+0.05\%. In both models, batch transmission without rescheduling still leaves
+many misses.
+
+Bursty traffic is where the models differ. In Python, with a 30-packet
+queue and dedicated slots, QDA has no eligible misses. In TOSSIM the queue
+holds four packets, the deadline is 1\,s, all sensors share one channel and
+a burst raises the rate of each sensor to 8\,pkt/s. QDA V2 then misses
+37.09\%, and a 250\,ms fixed sleep is more reliable at about twice the
+energy. The Python results thus indicate what the scheduling rule can
+achieve with an uncontended channel, and the TOSSIM results test the same
+rule under contention and with small buffers. The cost of QDA differs as
+well. An extra wake-up in Python costs about 2\,ms of listening, and QDA
+uses at most 2.78\% more power than Queue-only at $D = 2$\,s. In TOSSIM each
+wake-up keeps the radio on for 125\,ms; QDA V2 uses 5.1\%, 96.6\% and 131.9\%
+more energy than Queue-aware under low, high and bursty traffic, although
+Queue-aware misses 54.28\% to 97.00\% of the deadlines. On an assumed 27\,kJ battery (two AA
+cells), the radio-only lifetime of QDA V2 is 77, 37 and 31 days under low,
+high and bursty traffic, against 5 days for Always-on.
+
+\subsection{Limitations}
+
+Both models are single-hop with 20 sensors and a fixed topology. Python transmissions never fail, TOSSIM traffic is periodic and
+identical for every seed, and V2 was evaluated only at $D = 1$\,s and
+$Q = 4$. Energy is estimated from radio states and was not measured. The
+TOSSIM model does not separate transmit from receive power and does not
+retransmit lost packets. In TOSSIM V2 only QDA reschedules on arrival, so
+part of its advantage over Queue-aware may come from rescheduling itself;
+the Python ablation separates these effects, but the corresponding TOSSIM
+baseline was not run. The confidence intervals reflect only the variation
+between seeds and are not corrected for multiple comparisons.

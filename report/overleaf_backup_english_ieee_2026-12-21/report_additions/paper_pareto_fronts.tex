@@ -1,0 +1,11 @@
+\begin{tabular}{lp{0.38\linewidth}p{0.42\linewidth}}
+\toprule
+Traffic & Python (power, DMR) & TOSSIM V2 (energy, DMR) \\
+\midrule
+Low & Fixed 16 frames (0.121 mW, 38.696\%); Queue-only (0.121 mW, 37.958\%); \textbf{QDA} (0.125 mW, 0.000\%) & Fixed 2000 ms (4.61 J, 54.284\%); Queue-aware (4.61 J, 54.284\%); \textbf{QDA V2} (4.84 J, 0.052\%) \\
+\addlinespace
+High & Fixed 16 frames (0.216 mW, 100.000\%); Fixed 4 frames (0.681 mW, 96.632\%); \textbf{QDA} (0.832 mW, 0.000\%) & Fixed 2000 ms (5.02 J, 99.154\%); Queue-aware (5.16 J, 97.000\%); Fixed 1000 ms (9.10 J, 13.291\%); \textbf{QDA V2} (10.14 J, 0.047\%) \\
+\addlinespace
+Bursty & Fixed 16 frames (0.186 mW, 95.876\%); Fixed 8 frames (0.243 mW, 83.335\%); Queue-only (0.284 mW, 4.174\%); \textbf{QDA} (0.286 mW, 0.000\%) & Fixed 2000 ms (5.02 J, 95.836\%); Queue-aware (5.25 J, 93.495\%); Fixed 1000 ms (9.18 J, 70.144\%); \textbf{QDA V2} (12.17 J, 37.087\%); Fixed 500 ms (15.75 J, 31.219\%); Fixed 250 ms (25.57 J, 3.401\%) \\
+\bottomrule
+\end{tabular}
