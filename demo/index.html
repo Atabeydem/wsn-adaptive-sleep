@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QDA live demo</title>
+<meta name="claude:search" content="An interactive replay of a wireless sensor network simulation that compares two sleep-scheduling policies side by side. Twenty sensors around a sink wake up, queue and send packets while counters track deadline misses and radio power; a timeline follows one sensor and a battery race shows how long two AA cells last. Similar to a network animation or a simulation dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0b1120);--ink:light-dark(#14213D,#E6ECF5);--mute:light-dark(#5B6577,#9AA7BD);
+  --line:light-dark(#DCE1E8,#26324A);--panel:light-dark(#F7F8FA,#111a2e);--pale:light-dark(#EEF3FC,#16223d);
+  --blue:light-dark(#2563C9,#6B9BF2);--red:light-dark(#C2413A,#F0756E);--head:light-dark(#14213D,#111a2e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:'Space Grotesk',Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,4vw,44px)}
+h2{font-size:22px}
+p{margin:0}
+[hidden]{display:none!important}
+.band{padding:clamp(18px,2.6vw,32px) max(4vw,16px)}
+.wrap{max-width:1360px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+header{background:var(--head);color:#F7F8FA}
+header p{color:#C9D3E3;max-width:78ch}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tabs a{color:#F7F8FA;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:999px;border:1px solid #3a4a6b;min-height:44px;display:inline-flex;align-items:center}
+.tabs a[aria-current=page]{background:#F7F8FA;color:#14213D;border-color:#F7F8FA}
+.tabs a:focus-visible,button:focus-visible,input:focus-visible+.track{outline:3px solid var(--blue);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff;min-width:108px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg button.on{background:var(--pale);color:var(--blue)}
+.clock{font-variant-numeric:tabular-nums;color:var(--mute)}
+.clock b{color:var(--ink);font:600 20px 'Space Grotesk',sans-serif}
+#seek{flex:1 1 200px;accent-color:var(--blue);height:44px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.ph{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;min-height:44px}
+.note{color:var(--mute);font-size:15px}
+canvas{display:block;width:100%;touch-action:manipulation}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;border-top:1px solid var(--line);padding-top:12px}
+.stats div{display:flex;flex-direction:column;gap:2px}
+.lab{font-size:14px;color:var(--mute)}
+.big{font:600 clamp(34px,4vw,52px)/1 'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
+.big2{font:600 clamp(26px,2.6vw,34px)/1.1 'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
+.sub{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.bad{color:var(--red)}
+.ref{font-size:14px;color:var(--mute)}
+.sw{display:inline-flex;align-items:center;gap:10px;font-weight:600;cursor:pointer;min-height:44px}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.track{width:52px;height:30px;border-radius:999px;background:var(--line);position:relative;transition:background .2s}
+.track::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 2px #0004}
+.sw input:checked+.track{background:var(--blue)}
+.sw input:checked+.track::after{transform:translateX(22px)}
+.key{font-size:14px;color:var(--mute)}
+.day{margin-left:auto;display:flex;align-items:baseline;gap:8px;color:var(--mute)}
+.day b{font:600 clamp(40px,5vw,64px)/1 'Space Grotesk',sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;min-width:2.2ch;text-align:right}
+#lanes{display:flex;flex-direction:column;gap:14px}
+.lane{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) minmax(0,170px);gap:16px;align-items:center}
+.ln{display:flex;flex-direction:column}
+.ln b{font:600 20px 'Space Grotesk',sans-serif}
+.miss{font-size:14px;color:var(--mute)}
+.miss.bad{color:var(--red);font-weight:600}
+.cell{height:52px;border:3px solid var(--ink);border-radius:10px;padding:4px;position:relative;margin-right:10px}
+.cell::after{content:"";position:absolute;right:-11px;top:14px;width:7px;height:18px;border-radius:0 4px 4px 0;background:var(--ink)}
+.fill{height:100%;width:100%;border-radius:5px;background:var(--blue)}
+.fill.low{background:var(--red)}
+.ld{font:600 18px 'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
+.ld.out{color:var(--mute)}
+.verdict{font:600 clamp(20px,2.2vw,26px)/1.3 'Space Grotesk',sans-serif;min-height:2.6em;max-width:60ch}
+.src,footer{font-size:14px;color:var(--mute)}
+footer{border-top:1px solid var(--line)}
+.probe{position:absolute;width:0;height:0;overflow:hidden}
+#k-ink{color:var(--ink)}#k-mute{color:var(--mute)}#k-line{color:var(--line)}#k-blue{color:var(--blue)}
+#k-red{color:var(--red)}#k-bg{color:var(--panel)}#k-pale{color:var(--pale)}
+@media(max-width:640px){.lane{grid-template-columns:minmax(0,1fr) minmax(0,110px)}.lane .cell{grid-column:1/-1;grid-row:2}.day{margin-left:0}}
+@media(prefers-reduced-motion:reduce){.track,.track::after{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <h1>QDA vs Queue-only, live</h1>
+    <p>A replay of our Python simulator: 20 sensors send to one always-on sink under low traffic (0.2 packets/s per sensor) with a 2 s deadline. Every wake-up and packet shown here comes from the simulator run (seed 0).</p>
+    <nav class="tabs" aria-label="Views">
+      <a href="#network" id="tab-network">Live network</a>
+      <a href="#battery" id="tab-battery">Battery race</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section id="view-network" class="band">
+  <div class="wrap">
+    <div class="bar">
+      <button id="play" class="primary">Play</button>
+      <button id="restart">Restart</button>
+      <div class="seg" id="speed" role="group" aria-label="Playback speed">
+        <button data-v="1">1×</button><button data-v="5" class="on">5×</button><button data-v="15">15×</button>
+      </div>
+      <span class="clock"><b id="clock">0.0 s</b> of 180 s</span>
+      <input type="range" id="seek" min="0" max="180" step="0.1" value="0" aria-label="Simulation time">
+    </div>
+
+    <div class="pair">
+      <article class="panel">
+        <div class="ph"><h2>Queue-only</h2><span class="note">Idle sensors double their sleep, up to 3.2 s</span></div>
+        <canvas id="cL" aria-label="Network running Queue-only"></canvas>
+        <div class="stats">
+          <div><span class="lab">Deadline misses</span><b class="big" id="mL">0%</b><span class="sub" id="nL"></span></div>
+          <div><span class="lab">Radio power per sensor</span><b class="big2" id="eL">–</b></div>
+        </div>
+        <p class="ref" id="rL"></p>
+      </article>
+      <article class="panel">
+        <div class="ph"><h2 id="hR">QDA</h2>
+          <label class="sw"><input type="checkbox" id="woa" checked><span class="track"></span>Wake on arrival</label></div>
+        <canvas id="cR" aria-label="Network running QDA"></canvas>
+        <div class="stats">
+          <div><span class="lab">Deadline misses</span><b class="big" id="mR">0%</b><span class="sub" id="nR"></span></div>
+          <div><span class="lab">Radio power per sensor</span><b class="big2" id="eR">–</b></div>
+        </div>
+        <p class="ref" id="rR"></p>
+      </article>
+    </div>
+
+    <article class="panel">
+      <div class="ph"><h2 id="sTitle">Sensor up close</h2><span class="note">Click any sensor above to follow it.</span></div>
+      <canvas id="cS" aria-label="Timeline of one sensor under both policies"></canvas>
+      <p class="key">Diamond: a packet arrives. Line: its time in the queue, red once it passes the 2 s deadline (red tick). Blue block: the radio wakes and sends. Dashed block: the next planned wake-up. Curved arrow: an arrival pulls the wake-up forward.</p>
+    </article>
+  </div>
+</section>
+
+<section id="view-battery" class="band" hidden>
+  <div class="wrap">
+    <div class="bar">
+      <div class="seg" id="traffic" role="group" aria-label="Traffic">
+        <button data-v="low" class="on">Low traffic</button><button data-v="high">High</button><button data-v="bursty">Bursty</button>
+      </div>
+      <button id="race" class="primary">Start race</button>
+      <div class="day"><span>Day</span><b id="day">0</b></div>
+    </div>
+    <h2>How long two AA cells keep the radio running</h2>
+    <div id="lanes"></div>
+    <p class="verdict" id="verdict"></p>
+    <p class="src">TinyOS/TOSSIM V2 results, mean of 20 seeds per policy: radio energy only, 27 kJ battery. Deadline misses use TOSSIM’s 1 s deadline.</p>
+  </div>
+</section>
+</main>
+
+<footer class="band"><div class="wrap">Keys: Space play or pause · R restart · W wake on arrival on or off · 1 live network · 2 battery race. Data from demo/build_demo_data.py in github.com/Atabeydem/wsn-adaptive-sleep.</div></footer>
+
+<i class="probe" id="k-ink"></i><i class="probe" id="k-mute"></i><i class="probe" id="k-line"></i><i class="probe" id="k-blue"></i><i class="probe" id="k-red"></i><i class="probe" id="k-bg"></i><i class="probe" id="k-pale"></i>
+<script src="data.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const M = DEMO.meta, N = M.n, T = M.T, SL = M.slot, D = M.D, W = M.window;
+const AGE = M.alpha * D;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function prep(run) {
+  const by = Array.from({length: N}, () => ({w: [], p: [], m: []}));
+  const wakes = run.wakes.map(([n, f, tx, k, nw]) => ({n, t: f * T + n * SL, tx, nwT: nw * T + n * SL}));
+  const pk = run.pkts.map(([n, a, d, late]) => ({n, a, d, late, td: late ? a + D : d}));
+  const mv = run.moves.map(([n, a, o, nw]) => ({n, a, oT: o * T + n * SL, nT: nw * T + n * SL}));
+  wakes.forEach(w => by[w.n].w.push(w));
+  pk.forEach(p => by[p.n].p.push(p));
+  mv.forEach(m => by[m.n].m.push(m));
+  return {wakes, pk, mv, by};
+}
+const RUNS = {queue_only: prep(DEMO.runs.queue_only), qda: prep(DEMO.runs.qda), qda_no_arrival: prep(DEMO.runs.qda_no_arrival)};
+const NAMES = {queue_only: 'Queue-only', qda: 'QDA', qda_no_arrival: 'QDA, no wake on arrival'};
+
+let t = 0, playing = false, speed = 5, last = performance.now(), sel = M.defaultNode;
+let keyL = 'queue_only', keyR = 'qda';
+
+function colors() {
+  const g = id => getComputedStyle($('k-' + id)).color;
+  return {ink: g('ink'), mute: g('mute'), line: g('line'), blue: g('blue'), red: g('red'), bg: g('bg'), pale: g('pale')};
+}
+function fit(cv, h) {
+  const d = devicePixelRatio || 1, w = cv.clientWidth;
+  if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) {
+    cv.width = Math.round(w * d); cv.height = Math.round(h * d); cv.style.height = h + 'px';
+  }
+  const c = cv.getContext('2d');
+  c.setTransform(d, 0, 0, d, 0, 0);
+  c.clearRect(0, 0, w, h);
+  return [c, w, h];
+}
+const pct = v => v < 1 ? v.toFixed(2) : v < 10 ? v.toFixed(1) : v.toFixed(0);
+
+function stats(run, now) {
+  let dec = 0, miss = 0;
+  for (const p of run.pk) {
+    if (p.a > now) break;
+    if (p.td <= now) { dec++; if (p.late) miss++; }
+  }
+  return {dec, miss};
+}
+function power(run, now) {
+  if (now < 5) return null;
+  let E = 0, cnt = 0, frames = 0;
+  for (const w of run.wakes) { if (w.t > now) break; E += M.eWake[w.tx]; cnt++; }
+  for (let n = 0; n < N; n++) if (now >= n * SL) frames += Math.floor((now - n * SL) / T) + 1;
+  E += (frames - cnt) * M.eSleep;
+  return 1e3 * E / (N * now);
+}
+
+const geo = {};
+function drawNet(cv, key, C) {
+  const run = RUNS[key];
+  const w0 = cv.clientWidth, h0 = Math.max(260, Math.min(440, Math.round(w0 * 0.74)));
+  const [c, w, h] = fit(cv, h0);
+  // Leave room outside the ring for the selected sensor's label and the miss flash:
+  // ~52 px above/below (top and bottom labels), ~112 px left/right ("Sensor 16" beside the node).
+  const cx = w / 2, cy = h / 2, R = Math.max(40, Math.min(h / 2 - 52, w / 2 - 112)), rn = Math.max(8, Math.min(15, R * 0.075));
+  const pos = Array.from({length: N}, (_, n) => {
+    const th = -Math.PI / 2 + 2 * Math.PI * n / N;
+    return [cx + R * Math.cos(th), cy + R * Math.sin(th), th];
+  });
+  geo[cv.id] = {pos, rn};
+  const glow = Math.max(0.1, 0.16 * speed), travel = Math.max(0.25, 0.55 * speed), flash = Math.max(0.4, 0.9 * speed);
+
+  c.strokeStyle = C.line; c.lineWidth = 1;
+  pos.forEach(([x, y]) => { c.beginPath(); c.moveTo(x, y); c.lineTo(cx, cy); c.stroke(); });
+
+  for (const p of run.pk) {
+    if (p.a > t) break;
+    if (p.d !== null && p.d <= t && t - p.d < travel) {
+      const k = (t - p.d) / travel, [x, y] = pos[p.n];
+      c.fillStyle = p.late ? C.red : C.blue;
+      c.beginPath(); c.arc(x + (cx - x) * k, y + (cy - y) * k, 4.5, 0, 7); c.fill();
+    }
+  }
+  const s = rn * 2.6;
+  c.fillStyle = C.ink; c.beginPath(); c.roundRect(cx - s / 2, cy - s / 2, s, s, 6); c.fill();
+  c.fillStyle = C.mute; c.font = '600 13px Inter, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top';
+  c.fillText('Sink', cx, cy + s / 2 + 6);
+
+  for (let n = 0; n < N; n++) {
+    const b = run.by[n], [x, y, th] = pos[n];
+    let lw = null;
+    for (const v of b.w) { if (v.t <= t) lw = v; else break; }
+    const awake = lw && t - lw.t < glow, fade = awake ? 1 - (t - lw.t) / glow : 0;
+    let q = 0, oldest = Infinity, fl = null;
+    for (const p of b.p) {
+      if (p.a > t) break;
+      if (p.d === null || p.d > t) { q++; oldest = Math.min(oldest, p.a); }
+      if (p.late && p.a + D <= t && t - (p.a + D) < flash) fl = (t - (p.a + D)) / flash;
+    }
+    if (fl !== null) {
+      c.strokeStyle = C.red; c.lineWidth = 3; c.globalAlpha = 1 - fl;
+      c.beginPath(); c.arc(x, y, rn * (1.5 + 1.4 * fl), 0, 7); c.stroke(); c.globalAlpha = 1;
+    }
+    if (awake) {
+      c.fillStyle = C.blue; c.globalAlpha = 0.25 * fade;
+      c.beginPath(); c.arc(x, y, rn * (1.4 + 0.8 * (1 - fade)), 0, 7); c.fill(); c.globalAlpha = 1;
+    }
+    c.fillStyle = awake ? C.blue : C.bg; c.strokeStyle = awake ? C.blue : C.mute; c.lineWidth = 2;
+    c.beginPath(); c.arc(x, y, rn, 0, 7); c.fill(); c.stroke();
+    if (q > 0) {
+      const age = t - oldest, f = Math.min(1, age / D);
+      c.lineWidth = 4; c.strokeStyle = age > D ? C.red : C.blue;
+      c.beginPath(); c.arc(x, y, rn + 5, -Math.PI / 2, -Math.PI / 2 + f * 2 * Math.PI); c.stroke();
+      if (!awake) {
+        c.fillStyle = age > D ? C.red : C.ink; c.font = `600 ${Math.round(rn * 1.15)}px Inter, sans-serif`;
+        c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(q, x, y + 1);
+      }
+    }
+    if (n === sel) {
+      c.strokeStyle = C.ink; c.lineWidth = 2; c.setLineDash([4, 3]);
+      c.beginPath(); c.arc(x, y, rn + 11, 0, 7); c.stroke(); c.setLineDash([]);
+      const lx = x + Math.cos(th) * (rn + 26), ly = y + Math.sin(th) * (rn + 22);
+      c.fillStyle = C.ink; c.font = '600 13px Inter, sans-serif'; c.textBaseline = 'middle';
+      c.textAlign = Math.cos(th) > 0.3 ? 'left' : Math.cos(th) < -0.3 ? 'right' : 'center';
+      c.fillText('Sensor ' + (n + 1), lx, ly);
+    }
+  }
+}
+
+function planned(b, now, n) {
+  let lw = null;
+  for (const v of b.w) { if (v.t <= now) lw = v; else break; }
+  let pT = lw ? lw.nwT : n * SL;
+  const since = lw ? lw.t : -1;
+  for (const m of b.m) if (m.a > since && m.a <= now) pT = m.nT;
+  return pT;
+}
+
+function drawStrip(C) {
+  const cv = $('cS'), narrow = cv.clientWidth < 560;
+  const [c, w, h] = fit(cv, narrow ? 300 : 250);
+  const left = narrow ? 14 : 132, right = 18, span = 10, t0 = t - 8, t1 = t + 2;
+  const X = s => left + (s - t0) / span * (w - left - right);
+  const top = narrow ? 58 : 44, gap = narrow ? 112 : 92;
+  const lanes = [[keyL, RUNS[keyL]], [keyR, RUNS[keyR]]];
+
+  c.font = '13px Inter, sans-serif'; c.textBaseline = 'alphabetic'; c.textAlign = 'center';
+  for (let s = Math.ceil(t0 / 2) * 2; s <= t1; s += 2) {
+    if (s < 0) continue;
+    c.strokeStyle = C.line; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(X(s), top - 26); c.lineTo(X(s), h - 26); c.stroke();
+    c.fillStyle = C.mute; c.fillText(s + ' s', X(s), h - 8);
+  }
+  c.save(); c.beginPath(); c.rect(left, 0, w - left - right, h); c.clip();
+  lanes.forEach(([key, run], i) => {
+    const y = top + 34 + i * gap, b = run.by[sel];
+    c.strokeStyle = C.line; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(left, y); c.lineTo(w - right, y); c.stroke();
+    for (const v of b.w) {
+      if (v.t > t) break;
+      if (v.t < t0 - 1) continue;
+      c.fillStyle = C.blue; c.fillRect(X(v.t) - 3, y - 13, 7, 26);
+    }
+    const pT = planned(b, t, sel);
+    if (pT > t && pT <= t1 + 0.2) {
+      c.strokeStyle = C.blue; c.lineWidth = 2; c.setLineDash([4, 3]);
+      c.strokeRect(X(pT) - 4, y - 13, 9, 26); c.setLineDash([]);
+    }
+    let lastMove = null;
+    for (const m of b.m) {
+      if (m.a > t) break;
+      if (m.a < t0 || m.nT >= m.oT) continue;
+      lastMove = m;
+      const xa = X(Math.min(m.oT, t1 + 0.4)), xb = X(m.nT), yy = y + 18;
+      c.strokeStyle = C.blue; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(xa, yy); c.quadraticCurveTo((xa + xb) / 2, yy + 30, xb + 2, yy + 2); c.stroke();
+      c.fillStyle = C.blue; c.beginPath(); c.moveTo(xb, yy); c.lineTo(xb + 11, yy + 3); c.lineTo(xb + 5, yy + 11); c.fill();
+    }
+    if (lastMove) {
+      const xa = X(Math.min(lastMove.oT, t1 + 0.4)), xb = X(lastMove.nT);
+      c.fillStyle = C.blue; c.font = '600 13px Inter, sans-serif'; c.textAlign = 'center';
+      c.fillText('wake-up pulled forward', Math.min(w - right - 80, Math.max(left + 80, (xa + xb) / 2)), y + 46);
+    }
+    const py = y - 30;
+    for (const p of b.p) {
+      if (p.a > t) break;
+      const end = p.d === null || p.d > t ? t : p.d;
+      if (end < t0) continue;
+      const due = p.a + D;
+      c.lineWidth = 3;
+      c.strokeStyle = C.blue; c.beginPath(); c.moveTo(X(p.a), py); c.lineTo(X(Math.min(end, due)), py); c.stroke();
+      if (end > due) { c.strokeStyle = C.red; c.beginPath(); c.moveTo(X(due), py); c.lineTo(X(end), py); c.stroke(); }
+      c.strokeStyle = C.red; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(X(due), py - 9); c.lineTo(X(due), py + 9); c.stroke();
+      if (p.d !== null && p.d <= t) {
+        c.strokeStyle = p.late ? C.red : C.blue; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(X(p.d), py); c.lineTo(X(p.d), y - 13); c.stroke();
+      }
+      const xa = X(p.a);
+      c.fillStyle = p.late && end > due ? C.red : C.ink;
+      c.beginPath(); c.moveTo(xa, py - 7); c.lineTo(xa + 7, py); c.lineTo(xa, py + 7); c.lineTo(xa - 7, py); c.fill();
+    }
+  });
+  c.restore();
+  c.strokeStyle = C.ink; c.lineWidth = 1.5; c.setLineDash([5, 4]);
+  c.beginPath(); c.moveTo(X(t), top - 26); c.lineTo(X(t), h - 26); c.stroke(); c.setLineDash([]);
+  c.fillStyle = C.ink; c.font = '600 13px Inter, sans-serif'; c.textAlign = 'center'; c.fillText('now', X(t), top - 30);
+  lanes.forEach(([key], i) => {
+    const y = top + 34 + i * gap;
+    c.fillStyle = C.ink; c.font = '600 15px Inter, sans-serif';
+    if (narrow) { c.textAlign = 'left'; c.fillText(NAMES[key], left, y - 50); }
+    else { c.textAlign = 'right'; c.fillText(NAMES[key], left - 14, y + 5); }
+  });
+}
+
+function setStats(side, key) {
+  const run = RUNS[key], s = stats(run, t), p = power(run, t), f = M.full[key];
+  const v = s.dec ? 100 * s.miss / s.dec : 0;
+  $('m' + side).textContent = s.dec ? pct(v) + '%' : '0%';
+  $('m' + side).classList.toggle('bad', v >= 1);
+  $('n' + side).textContent = `${s.miss} late of ${s.dec} packets`;
+  $('e' + side).textContent = p === null ? '–' : p.toFixed(3) + ' mW';
+  $('r' + side).textContent = `Whole 30-minute run, same seed: ${f.dmr.toFixed(2)}% misses at ${f.power_mW.toFixed(4)} mW.`;
+}
+
+function render() {
+  if ($('view-network').hidden) return;
+  const C = colors();
+  drawNet($('cL'), keyL, C);
+  drawNet($('cR'), keyR, C);
+  drawStrip(C);
+  setStats('L', keyL); setStats('R', keyR);
+  $('clock').textContent = t.toFixed(1) + ' s';
+  $('seek').value = t;
+  $('sTitle').textContent = `Sensor ${sel + 1} up close`;
+}
+
+function setPlaying(v) {
+  playing = v && t < W;
+  $('play').textContent = playing ? 'Pause' : t >= W ? 'Replay' : 'Play';
+}
+function tick(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (playing) { t = Math.min(W, t + dt * speed); if (t >= W) setPlaying(false); }
+  render();
+  requestAnimationFrame(tick);
+}
+
+$('play').addEventListener('click', () => { if (t >= W) t = 0; setPlaying(!playing); });
+$('restart').addEventListener('click', () => { t = 0; setPlaying(true); });
+$('seek').addEventListener('input', e => { t = +e.target.value; setPlaying(false); });
+$('speed').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  speed = +b.dataset.v;
+  $('speed').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+});
+$('woa').addEventListener('change', e => {
+  keyR = e.target.checked ? 'qda' : 'qda_no_arrival';
+  $('hR').textContent = e.target.checked ? 'QDA' : 'QDA without wake on arrival';
+  t = 0; setPlaying(true);
+});
+['cL', 'cR'].forEach(id => $(id).addEventListener('click', e => {
+  const g = geo[id]; if (!g) return;
+  const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  let best = -1, bd = Infinity;
+  g.pos.forEach(([px, py], n) => { const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = n; } });
+  if (bd < g.rn * 2.4) sel = best;
+}));
+
+/* battery race */
+const RACE = DEMO.race, MAXD = 90, DUR = 11000;
+let scen = 'low', day = 0, raceStart = null;
+const esc = s => String(s).replace(/[&<>"']/g, ch => '&#' + ch.charCodeAt(0) + ';');
+function buildLanes() {
+  $('lanes').innerHTML = RACE[scen].map((r, i) => `
+    <div class="lane">
+      <div class="ln"><b>${esc(r.name)}</b><span class="miss${r.dmr >= 1 ? ' bad' : ''}">misses ${esc(pct(r.dmr))}% of deadlines</span></div>
+      <div class="cell"><div class="fill" id="f${i}"></div></div>
+      <div class="ld" id="d${i}"></div>
+    </div>`).join('');
+}
+function drawRace() {
+  RACE[scen].forEach((r, i) => {
+    const ch = Math.max(0, 1 - day / r.days), f = $('f' + i), d = $('d' + i);
+    f.style.width = (ch * 100) + '%';
+    f.classList.toggle('low', ch < 0.15);
+    d.textContent = ch > 0 ? `${Math.round(ch * 100)}% left` : `empty on day ${r.days}`;
+    d.classList.toggle('out', ch <= 0);
+  });
+  $('day').textContent = Math.floor(day);
+  const done = day >= MAXD;
+  $('race').textContent = raceStart !== null ? 'Racing…' : done ? 'Run again' : 'Start race';
+  if (done) {
+    const by = Object.fromEntries(RACE[scen].map(r => [r.name, r]));
+    const q = by['QDA V2'], ao = by['Always-on'], qa = by['Queue-aware'];
+    $('verdict').textContent = `QDA V2 lasts ${q.days} days, ${Math.round(q.days / ao.days)}× as long as Always-on, and misses ${pct(q.dmr)}% of deadlines. Queue-aware lasts ${qa.days} days but misses ${pct(qa.dmr)}%.`;
+  } else $('verdict').textContent = '';
+}
+function raceTick(now) {
+  if (raceStart === null) return;
+  day = Math.min(MAXD, (now - raceStart) / DUR * MAXD);
+  if (day >= MAXD) raceStart = null;
+  drawRace();
+  if (raceStart !== null) requestAnimationFrame(raceTick);
+}
+function startRace() {
+  if (raceStart !== null) return;
+  day = 0;
+  if (reduce) { day = MAXD; drawRace(); return; }
+  raceStart = performance.now();
+  requestAnimationFrame(raceTick);
+}
+$('race').addEventListener('click', startRace);
+$('traffic').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  scen = b.dataset.v; raceStart = null; day = 0;
+  $('traffic').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  buildLanes(); drawRace();
+});
+
+/* views and keys */
+function route() {
+  const v = location.hash === '#battery' ? 'battery' : 'network';
+  $('view-network').hidden = v !== 'network';
+  $('view-battery').hidden = v !== 'battery';
+  $('tab-network').toggleAttribute('aria-current', v === 'network');
+  $('tab-battery').toggleAttribute('aria-current', v === 'battery');
+  if (v === 'network') $('tab-network').setAttribute('aria-current', 'page'); else $('tab-battery').setAttribute('aria-current', 'page');
+  if (v !== 'network') setPlaying(false);
+}
+addEventListener('hashchange', route);
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const tag = e.target.tagName;
+  if (e.key === ' ' && tag !== 'BUTTON' && tag !== 'INPUT') {
+    e.preventDefault();
+    if (location.hash === '#battery') startRace(); else $('play').click();
+  } else if (e.key === 'r' || e.key === 'R') { if (location.hash === '#battery') { raceStart = null; startRace(); } else $('restart').click(); }
+  else if (e.key === 'w' || e.key === 'W') $('woa').click();
+  else if (e.key === '1') location.hash = 'network';
+  else if (e.key === '2') location.hash = 'battery';
+});
+
+buildLanes(); drawRace(); route(); setPlaying(false);
+requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
